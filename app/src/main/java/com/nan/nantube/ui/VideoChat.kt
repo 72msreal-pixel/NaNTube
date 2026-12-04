@@ -624,6 +624,7 @@ fun VideoChatContent(video: VideoItem, account: Account?, imeOverlapPx: Int = 0,
 @Composable
 private fun CommentsAboutSheet(onDismiss: () -> Unit) {
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    DismissOnPopup(onDismiss)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

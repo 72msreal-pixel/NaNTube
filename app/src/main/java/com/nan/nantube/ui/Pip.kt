@@ -2,12 +2,17 @@ package com.nan.nantube.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import com.nan.nantube.data.PipPrefs
 import com.nan.nantube.data.VideoItem
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 
 class PipControls(val prev: () -> Unit, val next: () -> Unit, val toggle: () -> Unit)
 
@@ -65,6 +70,15 @@ object PipState {
     }
 
     var returnId by mutableStateOf<String?>(null)
+}
+
+@Composable
+fun DismissOnPopup(onDismiss: () -> Unit) {
+    val latest by rememberUpdatedState(onDismiss)
+    LaunchedEffect(Unit) {
+        snapshotFlow { PipState.inPip || WatchMini.open || ShortsMini.open }.drop(1).first { it }
+        latest()
+    }
 }
 
 @Composable

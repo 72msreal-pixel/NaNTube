@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -64,6 +65,7 @@ import androidx.compose.material3.LocalContentColor
 import com.nan.nantube.data.CommentItem
 import com.nan.nantube.data.InnerTube
 import com.nan.nantube.data.findKey
+import com.nan.nantube.data.PollChoice
 import com.nan.nantube.data.PostItem
 import com.nan.nantube.data.PostsRepository
 import com.nan.nantube.ui.BottomBarState
@@ -103,6 +105,8 @@ internal class PostState(val post: PostItem) {
     var previewDone by mutableStateOf(false)
     var expanded by mutableStateOf(false)
     var busy = false
+    var poll by mutableStateOf(post.poll)
+    var pollBusy by mutableStateOf(false)
 }
 
 internal fun LazyListScope.channelPosts(feed: PostsFeed, account: Account?, onComments: (PostItem) -> Unit) {
@@ -133,6 +137,42 @@ private fun PostCard(state: PostState, account: Account?, onComments: (PostItem)
         } catch (_: Exception) {
         }
         state.previewDone = true
+    }
+
+    LaunchedEffect(post.id, account?.id) {
+        if (post.poll == null || account == null) return@LaunchedEffect
+        val loaded = try {
+            PostsRepository.poll(post, account)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (loaded != null && !state.pollBusy) state.poll = loaded
+    }
+
+    fun pick(index: Int) {
+        val current = state.poll ?: return
+        if (account == null) {
+            Toast.makeText(context, tr(TextKey.LogIn), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (account.postsLocked || state.pollBusy || current.selected == index) return
+        if (current.selected != null && current.choices[index].action == null) return
+        state.pollBusy = true
+        state.poll = current.select(index)
+        scope.launch {
+            try {
+                PostsRepository.votePoll(account, post, current, index)?.takeIf { it.selected != null }?.let { state.poll = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                state.poll = current
+                Toast.makeText(context, e.shortMessage ?: tr(TextKey.UnknownError), Toast.LENGTH_SHORT).show()
+            } finally {
+                state.pollBusy = false
+            }
+        }
     }
 
     fun vote(like: Boolean) {
@@ -244,14 +284,12 @@ private fun PostCard(state: PostState, account: Account?, onComments: (PostItem)
             post.images.size > 1 -> ImageCarousel(post.images) { viewerStart = it }
             post.video != null -> VideoAttachment(post.video) { openVideo(context, post.video) }
         }
-        if (post.pollOptions.isNotEmpty()) {
+        state.poll?.let { poll ->
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                post.pollOptions.forEach { option ->
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(NanColors.Surface).padding(horizontal = 14.dp, vertical = 12.dp)) {
-                        Text(option, fontSize = 15.sp)
-                    }
+                poll.choices.forEachIndexed { index, choice ->
+                    PollOption(choice, poll.showResults, index == poll.selected, poll.selected == null || choice.action != null) { pick(index) }
                 }
-                post.pollVotes?.let { Text(it, fontSize = 13.sp, color = NanColors.TextSecondary) }
+                poll.votes?.let { Text(it, fontSize = 13.sp, color = NanColors.TextSecondary) }
             }
         }
 
@@ -294,6 +332,25 @@ private fun PostCard(state: PostState, account: Account?, onComments: (PostItem)
     }
 
     viewerStart?.let { start -> ImageViewer(post.images, start) { viewerStart = null } }
+}
+
+@Composable
+private fun PollOption(choice: PollChoice, showResults: Boolean, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val result = choice.result.takeIf { showResults }
+    val ratio = result?.ratio ?: result?.percent?.filter { it.isDigit() }?.toFloatOrNull()?.div(100f) ?: 0f
+    val accent = if (selected) NanColors.Blue else LocalContentColor.current
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(NanColors.Surface)
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        if (result != null) Box(Modifier.matchParentSize()) {
+            Box(Modifier.fillMaxWidth(ratio.coerceIn(0f, 1f)).fillMaxHeight().background(accent.copy(alpha = if (selected) 0.25f else 0.1f)))
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(choice.text, fontSize = 15.sp, color = accent, modifier = Modifier.weight(1f))
+            result?.percent?.let { Text(it, fontSize = 15.sp, color = accent, modifier = Modifier.padding(start = 12.dp)) }
+        }
+    }
 }
 
 /** [compact]: cỡ nhỏ (thích / không thích); mặc định là cỡ thường (chia sẻ, bình luận). */

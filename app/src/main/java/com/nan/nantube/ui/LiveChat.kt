@@ -890,6 +890,7 @@ private fun blockKey(accountId: String, m: ChatMessage) = "$accountId|${chatterK
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PinnedMenuSheet(m: ChatMessage, closePinLabel: String?, hidden: Boolean = false, preview: Boolean = true, onBlock: () -> Unit, onClosePin: () -> Unit, onDismiss: () -> Unit) {
+    DismissOnPopup(onDismiss)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -946,6 +947,7 @@ private fun Modifier.swipeDownDismiss(key: Any?, onDismiss: () -> Unit): Modifie
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatOptionSheet(title: String, options: List<Pair<String, String>>, selected: Int, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
+    DismissOnPopup(onDismiss)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

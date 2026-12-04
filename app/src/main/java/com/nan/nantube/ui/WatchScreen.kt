@@ -1982,7 +1982,7 @@ private fun FullscreenMorePanel(
     val screen = LocalConfiguration.current
     val cardWidth = ((screen.screenHeightDp - 150) * 16f / 9f).coerceIn(150f, 280f).dp
     val shown = feed.items.filter { it.playlist == null }
-    LoadMoreEffect(listState, shown.size, onLoadMore)
+    LoadMoreEffect(listState, shown.size, onLoadMore = onLoadMore)
     Box(
         Modifier
             .fillMaxSize()

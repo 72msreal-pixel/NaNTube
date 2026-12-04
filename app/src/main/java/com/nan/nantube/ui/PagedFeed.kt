@@ -35,6 +35,7 @@ private const val MAX_CACHED = 8
 private const val MAX_AGE_MS = 30 * 60 * 1000L
 private const val MIN_NEW = 6
 private const val MAX_HOPS = 6
+private const val RETRY_MS = 1_500L
 
 private class Snapshot<T>(val items: List<T>, val token: String?, val loadedAt: Long, val index: Int, val offset: Int)
 
@@ -57,6 +58,9 @@ class PagedFeed<T : Any>(
         private set
 
     var failures by mutableIntStateOf(0)
+        private set
+
+    var moreTicks by mutableIntStateOf(0)
         private set
 
     var version by mutableIntStateOf(0)
@@ -165,8 +169,12 @@ class PagedFeed<T : Any>(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                kotlinx.coroutines.delay(RETRY_MS)
             } finally {
-                if (isActive) loadingMore = false
+                if (isActive) {
+                    loadingMore = false
+                    moreTicks++
+                }
             }
         }
     }
@@ -196,7 +204,7 @@ fun <T : Any> singlePageFeed(
 ) = PagedFeed(first = { account, arg -> Paged(loader(account, arg), null) }, keyOf = keyOf)
 
 @Composable
-fun LoadMoreEffect(listState: LazyListState, itemCount: Int, onLoadMore: () -> Unit) {
+fun LoadMoreEffect(listState: LazyListState, itemCount: Int, ticks: Int = 0, onLoadMore: () -> Unit) {
     val nearEnd by remember(listState) {
         derivedStateOf {
             val info = listState.layoutInfo
@@ -206,7 +214,7 @@ fun LoadMoreEffect(listState: LazyListState, itemCount: Int, onLoadMore: () -> U
     }
     val action by rememberUpdatedState(onLoadMore)
     val scrolling = listState.isScrollInProgress
-    LaunchedEffect(nearEnd, itemCount, scrolling) {
+    LaunchedEffect(nearEnd, itemCount, scrolling, ticks) {
         if (nearEnd) action()
     }
 }

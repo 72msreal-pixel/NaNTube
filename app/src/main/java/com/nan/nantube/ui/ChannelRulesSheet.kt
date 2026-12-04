@@ -85,6 +85,7 @@ fun CommentNotice(channel: RulesChannel, rules: ChannelRules?, onOpenRules: () -
 fun ChannelRulesSheet(channel: RulesChannel, rules: ChannelRules, onDismiss: () -> Unit) {
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val name = rules.ownerName ?: channel.name
+    DismissOnPopup(onDismiss)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = Modifier.padding(horizontal = 8.dp),

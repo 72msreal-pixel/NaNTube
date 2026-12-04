@@ -1,5 +1,6 @@
 package com.nan.nantube.ui.playlist
 
+import com.nan.nantube.ui.DismissOnPopup
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import android.widget.Toast
@@ -101,6 +102,7 @@ internal fun PlaylistEditor(playlist: LocalPlaylist, account: Account?, cover: A
         } else true
     })
 
+    DismissOnPopup(::close)
     ModalBottomSheet(
         onDismissRequest = ::close,
         sheetState = sheetState,

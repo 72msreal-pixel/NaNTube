@@ -35,14 +35,14 @@ internal fun ChannelContent(session: ChannelSession, page: ChannelPage, account:
     session.feed?.let { feed ->
         key(feed) {
             LaunchedEffect(Unit) { feed.open(page) }
-            LoadMoreEffect(session.list, feed.paged.items.size) { feed.paged.loadMore(null) }
+            LoadMoreEffect(session.list, feed.paged.items.size, feed.paged.moreTicks) { feed.paged.loadMore(null) }
         }
     }
 
     val postAccount = remember(account, AccountStore.accounts.size) { account?.let { LiveChatRepo.webTwin(it) ?: it } }
     if (session.tab == ChannelTab.POSTS) {
         LaunchedEffect(postAccount?.id) { session.posts.open(page, postAccount) }
-        LoadMoreEffect(session.list, session.posts.paged.items.size) { session.posts.paged.loadMore(postAccount) }
+        LoadMoreEffect(session.list, session.posts.paged.items.size, session.posts.paged.moreTicks) { session.posts.paged.loadMore(postAccount) }
     }
 
     Box(Modifier.fillMaxSize()) {

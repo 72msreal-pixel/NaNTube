@@ -1,5 +1,6 @@
 package com.nan.nantube.ui.sort
 
+import com.nan.nantube.ui.DismissOnPopup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,7 @@ internal fun SortControl(label: String, options: List<String>, selected: Int, on
     }
     if (!open) return
 
+    DismissOnPopup { open = false }
     ModalBottomSheet(
         onDismissRequest = { open = false },
         modifier = Modifier.padding(horizontal = 8.dp),

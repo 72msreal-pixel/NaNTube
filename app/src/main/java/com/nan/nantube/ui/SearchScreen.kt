@@ -630,6 +630,7 @@ internal fun NotificationSheet(ch: SearchResult.Channel, account: Account?, onDi
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val on = ChannelNotify.isOn(account, ch.id, ch.title)
 
+    DismissOnPopup(onDismiss)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,

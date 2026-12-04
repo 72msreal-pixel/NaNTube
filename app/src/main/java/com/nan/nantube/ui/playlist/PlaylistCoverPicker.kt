@@ -1,5 +1,6 @@
 package com.nan.nantube.ui.playlist
 
+import com.nan.nantube.ui.DismissOnPopup
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import android.content.ClipData
@@ -92,6 +93,7 @@ internal fun PlaylistCoverPicker(open: Boolean, onDismiss: () -> Unit, onPick: (
     }
 
     if (!open) return
+    DismissOnPopup(onDismiss)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = Modifier.padding(horizontal = 8.dp),

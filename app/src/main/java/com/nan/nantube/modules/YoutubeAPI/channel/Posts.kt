@@ -7,6 +7,25 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.json.JSONObject
 
+data class PollResult(val percent: String?, val ratio: Float?)
+
+data class PollChoice(
+    val text: String,
+    val action: String?,
+    val result: PollResult?,
+    val ifSelected: PollResult?,
+    val ifNotSelected: PollResult?
+)
+
+data class PollInfo(val choices: List<PollChoice>, val votes: String?, val selected: Int?) {
+    val showResults: Boolean get() = selected != null || choices.any { it.result != null }
+
+    fun select(index: Int) = copy(
+        selected = index,
+        choices = choices.mapIndexed { i, c -> c.copy(result = (if (i == index) c.ifSelected else c.ifNotSelected) ?: c.result) }
+    )
+}
+
 /** Một bài đăng (tab "Bài đăng" / Community) của kênh. */
 class PostItem(
     val id: String,
@@ -17,8 +36,7 @@ class PostItem(
     val text: String,
     val images: List<String>,
     val video: VideoItem?,
-    val pollOptions: List<String>,
-    val pollVotes: String?,
+    val poll: PollInfo?,
     val likes: String?,
     val comments: String?,
     val liked: Boolean,
@@ -77,8 +95,9 @@ object PostsRepository {
         }
         if (posts.isEmpty()) posts.addAll(findAllKeys(json, "backstagePostRenderer"))
         val items = posts.mapNotNull { parsePost(it, channel.name, channel.id, channel.avatar) }.distinctBy { it.id }
-        val next = findAllKeys(json, "continuationItemRenderer").lastOrNull()
-        val token = findKey(next, "continuationCommand")?.optString("token")?.ifBlank { null }
+        val renderers = findAllKeys(json, "continuationItemRenderer")
+        val token = renderers.asReversed().firstNotNullOfOrNull { findKey(it, "continuationCommand")?.optString("token")?.ifBlank { null } }
+        DebugLog.poll("posts page", "posts=${items.size} raw=${posts.size} continuations=${renderers.size} token=${token != null}\nlast=${renderers.lastOrNull()?.toString()?.take(600)}")
         return PostsPage(items, token)
     }
 
@@ -91,6 +110,27 @@ object PostsRepository {
         // Phần tham số bắt đầu ở dấu "=" ĐẦU TIÊN (sau id ảnh); phía sau còn nhiều dấu "=" khác (fcrop64=...).
         val i = url.indexOf('=')
         return if (i > 0) url.substring(0, i) + "=s1600" else url
+    }
+
+    private fun pollResult(choice: JSONObject, suffix: String): PollResult? {
+        val percent = ytText(choice.opt("votePercentage$suffix"))
+        val ratio = choice.optDouble("voteRatio$suffix", Double.NaN).takeUnless { it.isNaN() }?.toFloat()
+        return if (percent == null && ratio == null) null else PollResult(percent, ratio)
+    }
+
+    private fun parsePoll(poll: JSONObject): PollInfo {
+        val raw = poll.optJSONArray("choices")?.let { arr -> (0 until arr.length()).mapNotNull(arr::optJSONObject) }.orEmpty()
+        val choices = raw.map { c ->
+            PollChoice(
+                text = ytText(c.opt("text")).orEmpty(),
+                action = findKey(c.opt("selectServiceEndpoint"), "performCommentActionEndpoint")?.optString("action")?.ifBlank { null },
+                result = pollResult(c, ""),
+                ifSelected = pollResult(c, "IfSelected"),
+                ifNotSelected = pollResult(c, "IfNotSelected")
+            )
+        }
+        val selected = raw.indexOfFirst { it.optBoolean("selected") || it.optBoolean("isSelected") }.takeIf { it >= 0 }
+        return PollInfo(choices, ytText(poll.opt("totalVotes")), selected)
     }
 
     private fun parsePost(p: JSONObject, fallbackName: String, fallbackId: String?, fallbackAvatar: String?): PostItem? {
@@ -134,10 +174,7 @@ object PostsRepository {
                 published = ytText(v.opt("publishedTimeText"))
             )
         }
-        val poll = attachment?.optJSONObject("pollRenderer")
-        val pollOptions = poll?.optJSONArray("choices")?.let { arr ->
-            (0 until arr.length()).mapNotNull { ytText(arr.optJSONObject(it)?.opt("text")) }
-        }.orEmpty()
+        val poll = attachment?.optJSONObject("pollRenderer")?.let(::parsePoll)?.takeIf { it.choices.isNotEmpty() }
 
         val reply = buttons.dig("replyButton", "buttonRenderer") as? JSONObject
         val browse = findKey(reply?.opt("navigationEndpoint"), "browseEndpoint")
@@ -156,8 +193,7 @@ object PostsRepository {
             text = ytText(p.opt("contentText")).orEmpty(),
             images = images,
             video = video,
-            pollOptions = pollOptions,
-            pollVotes = poll?.let { ytText(it.opt("totalVotes")) },
+            poll = poll,
             likes = ytText(p.opt("voteCount"))?.takeUnless { it == "0" },
             comments = ytText(reply?.opt("text"))?.takeUnless { it == "0" },
             liked = liked,
@@ -279,10 +315,26 @@ object PostsRepository {
         return best ?: throw (failure ?: IllegalStateException(tr(TextKey.UnableToLoadComments)))
     }
 
-    private fun rememberFresh(post: PostItem, json: JSONObject) {
-        val renderer = findAllKeys(json, "backstagePostRenderer").firstOrNull { it.optString("postId") == post.id } ?: return
-        val item = parsePost(renderer, post.author, post.channelId, post.avatar) ?: return
+    private fun rememberFresh(post: PostItem, json: JSONObject): PostItem? {
+        val renderer = findAllKeys(json, "backstagePostRenderer").firstOrNull { it.optString("postId") == post.id } ?: return null
+        val item = parsePost(renderer, post.author, post.channelId, post.avatar) ?: return null
         synchronized(fresh) { fresh[post.id] = item }
+        return item
+    }
+
+    private suspend fun detailPost(post: PostItem, account: Account): PostItem? {
+        val detail = post.detail ?: resolve(post.id) ?: return null
+        return rememberFresh(post, browse(detail, account))
+    }
+
+    suspend fun poll(post: PostItem, account: Account): PollInfo? = detailPost(post, account)?.poll
+
+    suspend fun votePoll(account: Account, post: PostItem, current: PollInfo, index: Int): PollInfo? {
+        val action = current.choices[index].action
+            ?: poll(post, account)?.choices?.getOrNull(index)?.action
+            ?: throw IllegalStateException(tr(TextKey.YoutubeHasNotYetGrantedThisAction))
+        CommentsRepository.performPostAction(account, action)
+        return poll(post, account)
     }
 
     private suspend fun resolve(postId: String): JSONObject? {
@@ -309,14 +361,7 @@ object PostsRepository {
     suspend fun vote(account: Account, post: PostItem, like: Boolean, turnOn: Boolean) {
         var key = voteKey(post, like, turnOn)
         if (key == null) key = synchronized(fresh) { fresh[post.id] }?.let { voteKey(it, like, turnOn) }
-        if (key == null) {
-            // Chưa có bản đã đăng nhập của bài này: mở trang chi tiết bằng tài khoản rồi lấy lệnh ở đó.
-            val detail = post.detail ?: resolve(post.id)
-            if (detail != null) {
-                rememberFresh(post, browse(detail, account))
-                key = synchronized(fresh) { fresh[post.id] }?.let { voteKey(it, like, turnOn) }
-            }
-        }
+        if (key == null) key = detailPost(post, account)?.let { voteKey(it, like, turnOn) }
         CommentsRepository.performPostAction(account, key ?: throw IllegalStateException(tr(TextKey.YoutubeHasNotYetGrantedThisAction)))
     }
 }
