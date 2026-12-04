@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -77,7 +78,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private var resumedNow by mutableStateOf(false)
     private var stopped = true
 
     private var pipLeftPending = false
@@ -185,10 +185,24 @@ class MainActivity : ComponentActivity() {
                 ShortsBackground.onAppShown()
             }
         }
+        val backToPip = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                if (enterPip()) return
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
+        }
+        onBackPressedDispatcher.addCallback(backToPip)
         pipScope.launch {
-            snapshotFlow { listOf(PipState.armed, PipState.playing, PipState.short, PipPrefs.popup, resumedNow, PipState.watchId, PipState.watchPlaying, PipState.watchCanPrev, PipState.watchCanNext) }.collect { updatePipParams() }
+            snapshotFlow { listOf(wantsPip, PipState.playing, PipState.short, PipState.watchId, PipState.watchPlaying, PipState.watchCanPrev, PipState.watchCanNext) }.collect {
+                backToPip.isEnabled = wantsPip
+                updatePipParams()
+            }
         }
     }
+
+    private val wantsPip: Boolean get() = PipPrefs.popup && PipState.armed
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun pipAction(action: String, request: Int, icon: Int, label: String, enabled: Boolean = true): RemoteAction {
@@ -213,7 +227,7 @@ class MainActivity : ComponentActivity() {
                 )
             )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            builder.setAutoEnterEnabled(PipState.armed && PipPrefs.popup && resumedNow)
+            builder.setAutoEnterEnabled(wantsPip)
         }
         return builder.build()
     }
@@ -227,18 +241,15 @@ class MainActivity : ComponentActivity() {
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    private fun enterPip() {
-        if (!PipState.supported || isInPictureInPictureMode || isFinishing) return
-        try {
-            enterPictureInPictureMode(buildPipParams())
-        } catch (_: Exception) {
-        }
+    private fun enterPip(): Boolean {
+        if (!PipState.supported || isInPictureInPictureMode || isFinishing) return false
+        return runCatching { enterPictureInPictureMode(buildPipParams()) }.getOrDefault(false)
     }
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         ShortsBackground.keepAlive()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && PipPrefs.popup && PipState.armed) enterPip()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && wantsPip) enterPip()
     }
 
     override fun onDestroy() {
@@ -268,14 +279,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        resumedNow = false
         if (!isFinishing) ShortsBackground.keepAlive()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        resumedNow = true
         pipLeftPending = false
         ShortsBackground.onResumed()
         BackgroundPlay.askOnce(this)
