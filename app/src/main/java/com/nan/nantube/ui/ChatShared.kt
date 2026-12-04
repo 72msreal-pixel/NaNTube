@@ -36,6 +36,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
+import com.nan.nantube.data.Tick
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.SolidColor
+import kotlin.math.abs
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -169,28 +178,28 @@ fun ChatBody(
 }
 
 @Composable
-fun rememberVerified(c: com.nan.nantube.data.CommentItem, byCreator: Boolean, ownerId: String?): Boolean =
-    rememberVerified(c.id, c.verified, c.authorChannelId ?: ownerId.takeIf { byCreator })
+fun rememberTick(c: com.nan.nantube.data.CommentItem, byCreator: Boolean, ownerId: String?): Tick =
+    rememberTick(c.id, c.tick, c.authorChannelId ?: ownerId.takeIf { byCreator })
 
 @Composable
-fun rememberVerified(key: String, flagged: Boolean, channelId: String?): Boolean {
-    var verified by remember(key, flagged, channelId) {
-        mutableStateOf(flagged || com.nan.nantube.data.ChannelVerified.cached(channelId) == true)
+fun rememberTick(key: String, flagged: Tick, channelId: String?): Tick {
+    var tick by remember(key, flagged, channelId) {
+        mutableStateOf(maxOf(flagged, com.nan.nantube.data.ChannelVerified.cached(channelId) ?: Tick.NONE))
     }
     LaunchedEffect(key, flagged, channelId) {
-        if (!verified && channelId != null) {
+        if (tick != Tick.ARTIST && channelId != null) {
             if (com.nan.nantube.data.ChannelVerified.cached(channelId) == null) kotlinx.coroutines.delay(700)
-            verified = com.nan.nantube.data.ChannelVerified.check(channelId)
+            tick = maxOf(flagged, com.nan.nantube.data.ChannelVerified.check(channelId))
         }
     }
-    return verified
+    return tick
 }
 
 @Composable
 fun ChatNameTag(
     name: String,
     byCreator: Boolean,
-    verified: Boolean,
+    tick: Tick,
     modifier: Modifier = Modifier,
     color: Color = NanColors.TextSecondary,
     fontSize: TextUnit = ChatMetaSize,
@@ -208,18 +217,40 @@ fun ChatNameTag(
             color = if (byCreator) NanColors.OnSolidSoft else color,
             modifier = Modifier.weight(1f, fill = false)
         )
-        if (verified) VerifiedBadge(
-            12.dp, Modifier.padding(start = 4.dp),
+        if (tick != Tick.NONE) VerifiedBadge(
+            tick, 12.dp, Modifier.padding(start = 4.dp),
             background = if (byCreator) NanColors.Background else NanColors.TextSecondary,
             tint = if (byCreator) NanColors.Text else NanColors.OnSolidSoft
         )
     }
 }
 
+private val ArtistBadgeShape = GenericShape { size, _ ->
+    val steps = 96
+    for (i in 0..steps) {
+        val angle = 2 * PI * i / steps - PI / 2
+        val scale = 0.92 + 0.08 * abs(cos(4 * angle))
+        val x = (size.width / 2 * (1 + scale * cos(angle))).toFloat()
+        val y = (size.height / 2 * (1 + scale * sin(angle))).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
+private val ArtistNoteIcon: ImageVector by lazy {
+    ImageVector.Builder("ArtistNote", 24.dp, 24.dp, 24f, 24f).apply {
+        listOf(
+            "M7.4,15.3a2.7,2.7 0 1,0 5.4,0a2.7,2.7 0 1,0 -5.4,0Z",
+            "M10.9,6.2L12.2,5.9L16.6,8.4V11L12.8,9.1V15.3H10.9Z"
+        ).forEach { addPath(pathData = PathParser().parsePathString(it).toNodes(), fill = SolidColor(Color.Black)) }
+    }.build()
+}
+
 @Composable
-fun VerifiedBadge(size: Dp, modifier: Modifier = Modifier, background: Color = NanColors.TextSecondary, tint: Color = NanColors.OnSolidSoft) {
-    Box(modifier.size(size).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
-        Icon(Lucide.Check, null, Modifier.size(size * 2 / 3), tint = tint)
+fun VerifiedBadge(tick: Tick, size: Dp, modifier: Modifier = Modifier, background: Color = NanColors.TextSecondary, tint: Color = NanColors.OnSolidSoft) {
+    val artist = tick == Tick.ARTIST
+    Box(modifier.size(size).clip(if (artist) ArtistBadgeShape else CircleShape).background(background), contentAlignment = Alignment.Center) {
+        Icon(if (artist) ArtistNoteIcon else Lucide.Check, null, Modifier.size(if (artist) size else size * 2 / 3), tint = tint)
     }
 }
 

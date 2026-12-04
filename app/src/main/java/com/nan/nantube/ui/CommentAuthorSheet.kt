@@ -1,5 +1,6 @@
 package com.nan.nantube.ui
 
+import com.nan.nantube.data.Tick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -112,6 +113,7 @@ private fun CommentAuthorSheet(c: CommentItem, video: VideoItem, account: Accoun
         }
     }
     val page = info?.page
+    val tick = maxOf(rememberTick(c.id, c.tick, id), page?.tick ?: Tick.NONE)
     val name = page?.name ?: c.author
     val handle = page?.handle ?: c.author.takeIf { it.startsWith("@") }
     val meta = listOfNotNull(info?.joined?.let { joinedAgo(it) }, page?.stats?.substringBefore(" • ")?.takeIf { it.isNotBlank() }).joinToString(" • ")
@@ -139,7 +141,10 @@ private fun CommentAuthorSheet(c: CommentItem, video: VideoItem, account: Accoun
                 Avatar(name.trimStart('@').take(1).uppercase(), 72.dp, photoUrl = page?.avatar ?: c.avatar)
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(name, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, fontSize = 19.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (tick != Tick.NONE) VerifiedBadge(tick, 15.dp, Modifier.padding(start = 6.dp), background = NanColors.Text, tint = NanColors.Background)
+                    }
                     handle?.let { Text(it, fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 2.dp)) }
                     if (meta.isNotEmpty()) Text(meta, fontSize = 12.sp, lineHeight = 17.sp, color = NanColors.TextSecondary, modifier = Modifier.padding(top = 2.dp))
                 }

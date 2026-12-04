@@ -1,5 +1,10 @@
 package com.nan.nantube.ui
 
+import org.json.JSONObject
+import com.nan.nantube.ui.channel.ChannelViewer
+import com.nan.nantube.data.findKey
+import com.nan.nantube.data.Tick
+import com.nan.nantube.data.InnerTube
 import com.nan.nantube.data.LanguagePrefs
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
@@ -157,6 +162,10 @@ fun InfoScreen(
         }
     }
 
+    var ownChannelId by remember(account?.id, account?.handle) { mutableStateOf<String?>(null) }
+    LaunchedEffect(account?.id, account?.handle) {
+        if (account != null) ownChannelId = resolveOwnChannel(account)
+    }
     var sort by remember { mutableStateOf(LibrarySort.Recent) }
     var filter by remember { mutableStateOf<LibraryFilter?>(null) }
     var showSort by remember { mutableStateOf(false) }
@@ -184,9 +193,16 @@ fun InfoScreen(
                 return@Column
             }
             LazyColumn(Modifier.fillMaxSize()) {
-                item { ProfileHeader(account) }
+                val ownId = ownChannelId
+                item { ProfileHeader(account, ownId) }
                 item {
-                    if (account == null) PillButton(tr(TextKey.LogIn), onSignIn) else PillButton(tr(TextKey.WatchChannel)) { }
+                    if (account == null) PillButton(tr(TextKey.LogIn), onSignIn) else PillButton(tr(TextKey.WatchChannel)) {
+                        scope.launch {
+                            val target = ownId ?: resolveOwnChannel(account)
+                            if (target != null) ChannelViewer.open(target)
+                            else Toast.makeText(context.applicationContext, tr(TextKey.ResponseIsNotReadable), Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
                 item { SectionTitle(tr(TextKey.VideoViewed), withArrow = true, onClick = if (account != null) onOpenHistory else null) }
                 item {
@@ -348,7 +364,8 @@ private fun TopIcon(icon: ImageVector, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ProfileHeader(account: Account?) {
+private fun ProfileHeader(account: Account?, channelId: String?) {
+    val tick = rememberTick(channelId.orEmpty(), Tick.NONE, channelId)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -356,10 +373,25 @@ private fun ProfileHeader(account: Account?) {
         Avatar((account?.name ?: "?").take(1).uppercase(), 72.dp, photoUrl = account?.photo)
         Spacer(Modifier.width(16.dp))
         Column {
-            Text(account?.name ?: tr(TextKey.NotLoggedInYet), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(account?.name ?: tr(TextKey.NotLoggedInYet), fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                if (tick != Tick.NONE) VerifiedBadge(tick, 16.dp, Modifier.padding(start = 8.dp), background = NanColors.Text, tint = NanColors.Background)
+            }
             val sub = account?.let { it.handle ?: it.email }
             if (sub != null) Text(sub, fontSize = 12.sp, color = NanColors.TextSecondary)
         }
+    }
+}
+
+private suspend fun resolveOwnChannel(account: Account): String? {
+    val handle = account.handle?.removePrefix("@")?.takeIf { it.isNotBlank() } ?: return null
+    return try {
+        val json = InnerTube.call("navigation/resolve_url", JSONObject().put("url", "https://www.youtube.com/@$handle"), null)
+        findKey(json, "browseEndpoint")?.optString("browseId")?.takeIf { it.startsWith("UC") }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 }
 

@@ -6,12 +6,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
-/**
- * WEB and TV responses carry no channel guidelines; the ANDROID client does, in the first comments
- * page. Two calls: `next` for the comments token, then the continuation.
- * Found rules are cached for the app run. "None found" is cached briefly, because the answer is
- * sometimes missing from an otherwise healthy response; errors are never cached.
- */
 object GuidelinesProbe {
     private const val ATTEMPTS = 2
     private const val NONE_TTL_MS = 3 * 60_000L

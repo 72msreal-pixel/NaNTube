@@ -1,5 +1,6 @@
 package com.nan.nantube.ui
 
+import com.nan.nantube.ui.channel.posts.HomePostsFeed
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import com.nan.nantube.ui.channel.ChannelScreen
@@ -125,6 +126,7 @@ fun AppRoot() {
     val feedKey = listOf(LanguagePrefs.tag, LanguagePrefs.gl, GeneralPrefs.restricted)
     val mainFeed = remember(feedKey) { homeFeed() }
     val homeShorts = remember(feedKey) { homeShortsFeed() }
+    val homePosts = remember(feedKey) { HomePostsFeed() }
     val shorts = remember(feedKey) { shortsFeed() }
     val shortsTab = remember { ShortsTabState() }
     val searchUi = remember(account?.id) { SearchUi(account) }
@@ -320,6 +322,7 @@ fun AppRoot() {
                         tab == Tab.Main -> MainFeedScreen(
                             feed = mainFeed,
                             shortsFeed = homeShorts,
+                            posts = homePosts,
                             account = account,
                             chip = homeChip,
                             onChip = { homeChip = it },

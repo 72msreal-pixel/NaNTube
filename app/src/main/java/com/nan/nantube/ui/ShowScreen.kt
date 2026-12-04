@@ -60,10 +60,6 @@ import com.nan.nantube.ui.sort.SortControl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/**
- * Trang một "chương trình" (show) như app YouTube: tập nổi bật + nút "Phát tập này",
- * số mùa, menu chọn mùa/sắp xếp và danh sách các tập.
- */
 @Composable
 fun ShowScreen(list: OpenList, account: Account?, onSaveToPlaylist: (VideoItem) -> Unit, onBack: () -> Unit) {
     BackHandler { onBack() }
@@ -195,7 +191,6 @@ private fun ShowHero(video: VideoItem, season: Int) {
     val onImage = Color.White
     Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(NanColors.Surface)) {
         if (video.isShort) {
-            // Short là ảnh dọc: nền mờ phủ kín + ảnh gốc ở giữa, giống ảnh 3.
             AsyncImage(video.coverThumbnail, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(40.dp).alpha(0.6f))
             AsyncImage(video.coverThumbnail, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
         } else {

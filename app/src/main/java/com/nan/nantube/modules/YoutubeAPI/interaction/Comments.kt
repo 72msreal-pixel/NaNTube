@@ -26,7 +26,7 @@ data class CommentItem(
     val pinned: String? = null,
     val creator: Boolean = false,
     val authorChannelId: String? = null,
-    val verified: Boolean = false,
+    val tick: Tick = Tick.NONE,
     val replies: String?,
     val repliesToken: String?,
     val level: Int = 0,
@@ -88,7 +88,6 @@ data class CommentPage(
     val total: String?,
     val sorts: List<CommentSort> = emptyList(),
     val fromTv: Boolean = false,
-    /** `createCommentParams` do YouTube kèm sẵn trong trang (bài đăng cộng đồng không dùng được tham số dựng từ id video). */
     val createParams: String? = null
 )
 
@@ -262,7 +261,6 @@ object CommentsRepository {
         token: String, account: Account? = null, tv: Boolean = false,
         videoId: String? = null, rootId: String? = null
     ): CommentPage {
-        // Bình luận bài đăng cộng đồng: token (trang kế, sắp xếp, trả lời) mang request=BROWSE → gửi tới `browse`, không phải `next`.
         if (token in browseTokens) return probe(token, account, if (account != null) 3 else 4).page
         val read = next(JSONObject().put("continuation", token), account, tv)
         val page = parse(read)
@@ -285,10 +283,6 @@ object CommentsRepository {
 
     internal class Probe(val raw: JSONObject, val page: CommentPage)
 
-    /**
-     * Đọc một trang bình luận bằng đường chỉ định, trả cả JSON thô để ghi log.
-     * route: -1 = `next` mặc định, 0 = `next` ẩn danh, 1 = `next` WEB + tài khoản, 2 = `next` TV, 3 = `browse` + tài khoản, 4 = `browse` ẩn danh.
-     */
     internal suspend fun probe(token: String, account: Account?, route: Int): Probe {
         val body = JSONObject().put("continuation", token)
         val read = when (route) {
@@ -300,7 +294,6 @@ object CommentsRepository {
                 require(account?.kind == LoginKind.CODE)
                 next(body, account, true)
             }
-            // Bài đăng cộng đồng: token bình luận mang request=CONTINUATION_REQUEST_TYPE_BROWSE, phải gửi tới `browse`, không phải `next`.
             3 -> {
                 val root = InnerTube.call("browse", body, account, asWeb = true)
                 Read(root, signed = root.dig("responseContext", "mainAppWebResponseContext", "loggedOut") != true)
@@ -310,7 +303,6 @@ object CommentsRepository {
         return Probe(read.root, parse(read))
     }
 
-    /** Mọi token có thể là điểm vào bình luận, theo thứ tự đáng tin giảm dần (dự phòng khi [commentsToken] hụt). */
     internal fun tokenCandidates(root: JSONObject): List<String> {
         val out = LinkedHashSet<String>()
         commentsToken(root)?.let(out::add)
@@ -390,8 +382,6 @@ object CommentsRepository {
     private suspend fun perform(account: Account, action: String, tv: Boolean): JSONObject {
         val data = JSONObject().put("actions", JSONArray().put(action))
         if (tv || account.kind != LoginKind.CODE) return InnerTube.commentRequest("comment/perform_comment_action", data, account, tv)
-        // Tài khoản mã nhưng token hành động lấy từ phản hồi WEB (bài đăng cộng đồng, bình luận đọc bằng WEB):
-        // thử lần lượt từng đường, đường nào được YouTube chấp nhận thì dừng.
         var failure: Exception? = null
         for (route in 0..2) {
             try {
@@ -411,7 +401,6 @@ object CommentsRepository {
         throw failure ?: IllegalStateException(tr(TextKey.YoutubeRefusesToManipulateReviews))
     }
 
-    /** Thích / không thích bài đăng cộng đồng: cùng cơ chế performCommentAction với bình luận. */
     internal suspend fun performPostAction(account: Account, action: String) {
         checkResult(perform(account, action, tv = false), tr(TextKey.YoutubeRefusesToManipulateReviews))
     }
@@ -446,7 +435,6 @@ object CommentsRepository {
         if (account == null) return Read(InnerTube.call("next", body, null))
         val legacy = tryRead(body, account, tv = false)
         if (legacy?.signed == true || account.kind != LoginKind.CODE) return legacy ?: Read(InnerTube.call("next", body, null))
-        // Tài khoản mã: đường cũ lỗi hoặc bị coi là chưa đăng nhập → thử client WEB + Bearer (cùng đường với trang kênh / bài đăng).
         val web = tryWebRead(body, account)
         return web?.takeIf { it.signed } ?: legacy ?: web ?: Read(InnerTube.call("next", body, null))
     }
@@ -642,7 +630,11 @@ object CommentsRepository {
                 ?: surfaces.firstNotNullOfOrNull { heartFromRenderer(it) },
             pinned = ytText(vm?.opt("pinnedText")),
             creator = author?.optBoolean("isCreator") == true,
-            verified = author?.optBoolean("isVerified") == true || author?.optBoolean("isArtist") == true,
+            tick = when {
+                author?.optBoolean("isArtist") == true -> Tick.ARTIST
+                author?.optBoolean("isVerified") == true -> Tick.CHECK
+                else -> Tick.NONE
+            },
             authorChannelId = author.field("channelId")?.takeIf { it.startsWith("UC") }
                 ?: listOf(author, vm).firstNotNullOfOrNull { node ->
                     findAllKeys(node, "browseEndpoint").firstNotNullOfOrNull { it.optString("browseId").takeIf { id -> id.startsWith("UC") } }
@@ -706,8 +698,14 @@ object CommentsRepository {
             heartedBy = heartFromRenderer(r),
             pinned = ytText(r.dig("pinnedCommentBadge", "pinnedCommentBadgeRenderer", "label")),
             creator = r.optBoolean("authorIsChannelOwner") || r.optBoolean("isCreator"),
-            verified = (r.dig("authorCommentBadge", "authorCommentBadgeRenderer", "icon", "iconType") as? String)
-                ?.let { it.startsWith("CHECK") || it.contains("ARTIST") } == true,
+            tick = (r.dig("authorCommentBadge", "authorCommentBadgeRenderer", "icon", "iconType") as? String).let {
+                when {
+                    it == null -> Tick.NONE
+                    it.contains("ARTIST") || it.contains("AUDIO") -> Tick.ARTIST
+                    it.startsWith("CHECK") -> Tick.CHECK
+                    else -> Tick.NONE
+                }
+            },
             authorChannelId = (r.dig("authorEndpoint", "browseEndpoint", "browseId") as? String)?.takeIf { it.startsWith("UC") },
             replies = if (repliesToken != null || detailToken != null) r.field("replyCount")
                 ?: ytText(r.opt("repliesCount")) ?: findKey(r.opt("repliesCount"), "accessibilityData").field("label") else null,

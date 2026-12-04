@@ -931,7 +931,6 @@ object VideoRepository {
         return text.replace("DATE_PLACEHOLDER", date)
     }
 
-    /** Tập của show: YouTube nhét mô tả vào upcomingEventData nhưng không có startTime, đây không phải video sắp công chiếu. */
     private fun episodeSummary(event: JSONObject?): String? =
         event?.takeUnless { it.has("startTime") }?.let { ytText(it.opt("upcomingEventText")) }
             ?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()

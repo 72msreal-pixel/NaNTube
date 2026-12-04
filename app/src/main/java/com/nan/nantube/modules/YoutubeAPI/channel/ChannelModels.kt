@@ -9,7 +9,7 @@ class ChannelPage(
     val banner: String?,
     val description: String?,
     val linkSummary: String?,
-    val verified: Boolean,
+    val tick: Tick,
     val shelves: List<ChannelShelf>,
     val aboutToken: String?,
     val tabs: Set<String>,

@@ -1,5 +1,11 @@
 package com.nan.nantube.ui
 
+import com.nan.nantube.ui.channel.posts.PostCommentsSheet
+import com.nan.nantube.ui.channel.posts.PostCard
+import com.nan.nantube.ui.channel.posts.HomePostsFeed
+import com.nan.nantube.data.PostItem
+import com.nan.nantube.data.LiveChatRepo
+import com.nan.nantube.data.AccountStore
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import androidx.compose.foundation.Image
@@ -90,6 +96,7 @@ fun homeShortsFeed() = PagedFeed<VideoItem>(
 fun MainFeedScreen(
     feed: PagedFeed<VideoItem>,
     shortsFeed: PagedFeed<VideoItem>,
+    posts: HomePostsFeed,
     account: Account?,
     chip: Int,
     onChip: (Int) -> Unit,
@@ -109,6 +116,9 @@ fun MainFeedScreen(
     LaunchedEffect(account?.id, chip) { feed.load(account, chip.toString()) }
     val withShorts = chip == 0
     LaunchedEffect(account?.id, withShorts) { if (withShorts) shortsFeed.load(account) }
+    val postAccount = remember(account, AccountStore.accounts.size) { account?.let { LiveChatRepo.webTwin(it) ?: it } }
+    LaunchedEffect(postAccount?.id, withShorts) { if (withShorts) posts.paged.load(postAccount) }
+    var commentsFor by remember(postAccount?.id) { mutableStateOf<PostItem?>(null) }
     LaunchedEffect(feed.items.size, account?.id) {
         ShortDetector.account = account
         MusicDetector.classify({ feed.items }) { ids ->
@@ -123,6 +133,7 @@ fun MainFeedScreen(
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         HomeTopBar(account, onSearch, onNotifications)
         ChipRow(HOME_CHIPS.map { it.label }, chip, onChip)
@@ -130,10 +141,14 @@ fun MainFeedScreen(
             LoadMoreEffect(feed.listState, feed.items.size) {
                 feed.loadMore(account)
                 if (withShorts && shortsFeed.items.size / (2 * ROWS_PER_BLOCK) <= feed.items.size / VIDEOS_PER_SHORT_ROW + 1) shortsFeed.loadMore(account)
+                if (withShorts && posts.paged.items.size <= feed.items.size / VIDEOS_PER_SHORT_ROW + 1) posts.paged.loadMore(postAccount)
             }
             YtPullRefresh(feed.loading, onRefresh = {
                 feed.load(account, chip.toString(), force = true, keep = true)
-                if (withShorts) shortsFeed.load(account, force = true, keep = true)
+                if (withShorts) {
+                    shortsFeed.load(account, force = true, keep = true)
+                    posts.paged.load(postAccount, force = true, keep = true)
+                }
             }) {
                 LazyColumn(Modifier.fillMaxSize(), state = feed.listState, contentPadding = PaddingValues(bottom = 16.dp)) {
                     val onHidden: (VideoItem, Boolean) -> Unit = { v, wholeChannel ->
@@ -153,6 +168,11 @@ fun MainFeedScreen(
                         val videos = feed.items
                         val lead = minOf(FIRST_VIDEOS, videos.size)
                         if (lead > 0) items(videos.subList(0, lead), key = { it.id }) { VideoCard(it, account, onSaveToPlaylist, onHidden = onHidden) }
+                        fun post(index: Int) {
+                            val entry = posts.paged.items.getOrNull(index) ?: return
+                            item(key = "post-" + entry.id) { PostCard(posts.state(entry), postAccount) { commentsFor = it } }
+                        }
+                        post(0)
                         val blocks = (videos.size - lead + VIDEOS_PER_SHORT_ROW - 1) / VIDEOS_PER_SHORT_ROW
                         for (b in 0 until blocks) {
                             for (r in 0 until ROWS_PER_BLOCK) {
@@ -170,12 +190,15 @@ fun MainFeedScreen(
                             items(videos.subList(from, minOf(from + VIDEOS_PER_SHORT_ROW, videos.size)), key = { it.id }) {
                                 VideoCard(it, account, onSaveToPlaylist, onHidden = onHidden)
                             }
+                            post(b + 1)
                         }
                     }
                     if (feed.loadingMore) item { LoadingFooter() }
                 }
             }
         }
+    }
+    commentsFor?.let { PostCommentsSheet(it, postAccount, onSaveToPlaylist) { commentsFor = null } }
     }
 }
 

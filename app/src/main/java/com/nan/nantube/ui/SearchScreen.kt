@@ -1,5 +1,6 @@
 package com.nan.nantube.ui
 
+import com.nan.nantube.data.Tick
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import android.app.Activity
@@ -578,6 +579,7 @@ private fun ChannelCard(ch: SearchResult.Channel, account: Account?) {
     val subscriber = rememberSubscriber(account, subEffect)
     val subscribed = ChannelSubscriptions.isSubscribed(account, ch)
     val notifyOn = ChannelNotify.isOn(account, ch.id, ch.title)
+    val tick = rememberTick(ch.id, Tick.NONE, ch.id)
 
     Column(
         Modifier
@@ -592,7 +594,10 @@ private fun ChannelCard(ch: SearchResult.Channel, account: Account?) {
             ChannelAvatar(ch.title, 68.dp, directUrl = ch.avatar, channelId = ch.id)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(ch.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(ch.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (tick != Tick.NONE) VerifiedBadge(tick, 15.dp, Modifier.padding(start = 6.dp), background = NanColors.Text, tint = NanColors.Background)
+                }
                 ch.handle?.let { Text(it, fontSize = 14.sp, color = NanColors.TextSecondary, maxLines = 1) }
                 ch.info?.let { Text(it, fontSize = 14.sp, color = NanColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }

@@ -145,7 +145,6 @@ import com.nan.nantube.data.ChatPanelEvent
 import com.nan.nantube.data.ChatPoll
 import com.nan.nantube.data.LiveChatPrefs
 import com.nan.nantube.data.ChatPollChoice
-import com.nan.nantube.data.DebugLog
 import com.nan.nantube.data.PollVotes
 import com.nan.nantube.data.ChatRole
 import com.nan.nantube.data.ChatRun
@@ -282,10 +281,8 @@ internal fun LiveChatContent(video: VideoItem, account: Account?, channelId: Str
                 val saved = account?.let { PollVotes.get(it, next.id) }
                 poll = next.restoring(saved)
                 if (saved != null && !next.voted) pollCollapsedId = next.id
-                DebugLog.poll("event ShowPoll", "incoming ${e.poll.summary()}\nnow ${poll?.summary()} saved=$saved")
             }
             is ChatPanelEvent.ClosePanel -> {
-                DebugLog.poll("event ClosePanel", "target=${e.panelId} current=${poll?.summary()}")
                 if (closesPoll) poll?.let { p ->
                     if (e.panelId == null || p.panelId == null || p.panelId == e.panelId) {
                         closedPolls += p.id
@@ -451,7 +448,7 @@ internal fun LiveChatContent(video: VideoItem, account: Account?, channelId: Str
                         if (sent.messages.isEmpty()) {
                             val echo = ChatMessage(
                                 id = "local-" + InnerTube.randomId(12), author = me.name, photo = me.photo,
-                                runs = splitInput(message, emojiByShortcut).runs, role = ChatRole.NORMAL, verified = false, badgeUrl = null
+                                runs = splitInput(message, emojiByShortcut).runs, role = ChatRole.NORMAL, tick = com.nan.nantube.data.Tick.NONE, badgeUrl = null
                             )
                             echoIds += echo.id
                             messages.add(echo)
@@ -482,17 +479,14 @@ internal fun LiveChatContent(video: VideoItem, account: Account?, channelId: Str
             params == null -> toast(tr(TextKey.CanTVoteNeedToLogIn))
             else -> {
                 voting = true
-                DebugLog.poll("vote tap", "choice=${choice.text} route=${LiveChatRepo.voteRoute} ${current.summary()}")
                 poll = current.choosing(params)
                 scope.launch {
                     try {
                         apply(LiveChatRepo.vote(me, params, LiveChatRepo.voteRoute), closesPoll = false)
                         PollVotes.save(me, current.id, current.choices.indexOfFirst { it.voteParams == params })
-                        DebugLog.poll("vote ok", poll?.summary())
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        DebugLog.poll("vote failed", e.toString())
                         if (poll?.id == current.id) poll = current
                         toast(e.message ?: tr(TextKey.CannotVote))
                     } finally {
@@ -1265,7 +1259,7 @@ private fun ChatText(m: ChatMessage, modifier: Modifier = Modifier, maxLines: In
     val author = m.author
     val emojiSize = (fontSize.value * 1.4f).sp
     val byOwner = m.role == ChatRole.OWNER
-    val verified = rememberVerified(m.id, m.verified, m.channelId)
+    val tick = rememberTick(m.id, m.tick, m.channelId)
     val nameColor = when (m.role) {
         ChatRole.MODERATOR -> ModeratorBlue
         ChatRole.MEMBER -> MemberGreen
@@ -1279,15 +1273,15 @@ private fun ChatText(m: ChatMessage, modifier: Modifier = Modifier, maxLines: In
     val rank = LocalTopRanks.current.rankOf(m)
     val openBoard by rememberUpdatedState(LocalOpenBoard.current)
     val colors = NanColors
-    val built = remember(m.id, verified, rank, hidden, colors) {
+    val built = remember(m.id, tick, rank, hidden, colors) {
         val inlines = HashMap<String, InlineTextContent>()
         val nameStyle = TextStyle(fontSize = tagSize, lineHeight = tagLine, fontWeight = FontWeight.Medium)
         val nameWidthPx = measurer.measure(author, baseStyle.merge(nameStyle), maxLines = 1).size.width
-        val extraDp = (if (byOwner) 9 else 0) + (if (verified) 16 else 0) + 3
+        val extraDp = (if (byOwner) 9 else 0) + (if (tick != com.nan.nantube.data.Tick.NONE) 16 else 0) + 3
         val width = with(density) { (nameWidthPx + (extraDp + 1).dp.toPx()).toSp() }
         val height = if (byOwner) with(density) { 17.dp.toSp() } else tagLine
         inlines["tag"] = InlineTextContent(Placeholder(width, height, PlaceholderVerticalAlign.Center)) {
-            ChatNameTag(author, byOwner, verified, color = nameColor, fontSize = tagSize, lineHeight = tagLine, fontWeight = FontWeight.Medium, overflow = TextOverflow.Visible)
+            ChatNameTag(author, byOwner, tick, color = nameColor, fontSize = tagSize, lineHeight = tagLine, fontWeight = FontWeight.Medium, overflow = TextOverflow.Visible)
         }
         val line = buildAnnotatedString {
             appendInlineContent("tag", author)

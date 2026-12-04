@@ -5,6 +5,7 @@ import com.nan.nantube.language.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class PollResult(val percent: String?, val ratio: Float?)
@@ -26,7 +27,6 @@ data class PollInfo(val choices: List<PollChoice>, val votes: String?, val selec
     )
 }
 
-/** Một bài đăng (tab "Bài đăng" / Community) của kênh. */
 class PostItem(
     val id: String,
     val author: String,
@@ -45,7 +45,6 @@ class PostItem(
     val unlikeAction: String?,
     val dislikeAction: String?,
     val undislikeAction: String?,
-    /** Body `browse` của trang chi tiết bài đăng (nơi có bình luận). null = tự dò bằng resolve_url. */
     val detail: JSONObject?
 ) {
     val url: String get() = "https://www.youtube.com/post/$id"
@@ -60,21 +59,74 @@ object PostsRepository {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CommentPage>?) = size > 40
     }
 
-    /**
-     * Bản bài đăng đọc từ trang chi tiết (đăng nhập đúng tài khoản). Bảng danh sách của kênh có lúc trả bản chưa đăng nhập
-     * nên không có lệnh thích / không thích; trang chi tiết thì có, dùng làm nguồn dự phòng cho nút thích.
-     */
     private val fresh = object : LinkedHashMap<String, PostItem>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PostItem>?) = size > 60
     }
 
     private fun cacheKey(post: PostItem, account: Account?) = post.id + "|" + (account?.id ?: "")
 
+    private const val GUEST_PREFIX = "guest:"
+
+    private val spares = object : LinkedHashMap<String, List<String>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<String>>?) = size > 40
+    }
+
     suspend fun page(channel: ChannelPage, token: String?, account: Account?): PostsPage {
-        val body = if (token == null) {
-            JSONObject().put("browseId", channel.id).put("params", channel.postsParams ?: FALLBACK_PARAMS)
-        } else JSONObject().put("continuation", token)
-        return parse(channel, browse(body, account))
+        if (token == null) return parse(channel, browse(firstBody(channel), account))
+        val guest = token.startsWith(GUEST_PREFIX)
+        val raw = token.removePrefix(GUEST_PREFIX)
+        val user = if (guest) null else account
+
+        val json = browse(JSONObject().put("continuation", raw), user)
+        val page = parse(channel, json)
+        if (page.items.isNotEmpty() || page.continuation != null) return if (guest) page.asGuest() else page
+
+        val others = synchronized(spares) { spares[raw] }.orEmpty()
+        val retries = others.map { it to user } + if (user != null) (listOf(raw) + others).map { it to null } else emptyList()
+        for ((next, who) in retries) {
+            val retry = try {
+                parse(channel, browse(JSONObject().put("continuation", next), who))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                continue
+            }
+            if (retry.items.isNotEmpty()) return if (who == null) retry.asGuest() else retry
+        }
+        if (guest) return page
+        return parse(channel, browse(firstBody(channel), null)).asGuest()
+    }
+
+    suspend fun home(token: String?, account: Account?): PostsPage {
+        val body = if (token == null) JSONObject().put("browseId", "FEwhat_to_watch")
+        else JSONObject().put("continuation", token)
+        val json = browse(body, account)
+        val items = (findAllKeys(json, "backstagePostRenderer") + findAllKeys(json, "postRenderer"))
+            .mapNotNull { parsePost(it, "", null, null) }
+            .distinctBy { it.id }
+        val next = findAllKeys(json, "continuationItemRenderer").asReversed().firstNotNullOfOrNull(::continuationToken)
+        return PostsPage(items, next)
+    }
+
+    private fun firstBody(channel: ChannelPage) =
+        JSONObject().put("browseId", channel.id).put("params", channel.postsParams ?: FALLBACK_PARAMS)
+
+    private fun PostsPage.asGuest() = PostsPage(items, continuation?.let { GUEST_PREFIX + it })
+
+    private fun continuationToken(item: JSONObject): String? =
+        findKey(item, "continuationCommand")?.optString("token")?.ifBlank { null }
+
+    private fun siblingTokens(node: Any?, out: MutableList<String>) {
+        if (node is JSONObject) {
+            for (key in node.keys()) siblingTokens(node.opt(key), out)
+        } else if (node is JSONArray) {
+            val entries = (0 until node.length()).mapNotNull(node::optJSONObject)
+            if (entries.any { it.has("backstagePostThreadRenderer") || it.has("backstagePostRenderer") }) {
+                entries.mapNotNull { it.optJSONObject("continuationItemRenderer") }
+                    .mapNotNullTo(out, ::continuationToken)
+            }
+            for (i in 0 until node.length()) siblingTokens(node.opt(i), out)
+        }
     }
 
     private suspend fun browse(body: JSONObject, account: Account?): JSONObject {
@@ -96,18 +148,15 @@ object PostsRepository {
         if (posts.isEmpty()) posts.addAll(findAllKeys(json, "backstagePostRenderer"))
         val items = posts.mapNotNull { parsePost(it, channel.name, channel.id, channel.avatar) }.distinctBy { it.id }
         val renderers = findAllKeys(json, "continuationItemRenderer")
-        val token = renderers.asReversed().firstNotNullOfOrNull { findKey(it, "continuationCommand")?.optString("token")?.ifBlank { null } }
-        DebugLog.poll("posts page", "posts=${items.size} raw=${posts.size} continuations=${renderers.size} token=${token != null}\nlast=${renderers.lastOrNull()?.toString()?.take(600)}")
+        val siblings = ArrayList<String>().also { siblingTokens(json, it) }
+        val candidates = (siblings.asReversed() + renderers.asReversed().mapNotNull(::continuationToken)).distinct()
+        val token = candidates.firstOrNull()
+        if (token != null) synchronized(spares) { spares[token] = candidates.drop(1) }
         return PostsPage(items, token)
     }
 
-    /**
-     * URL ảnh của YouTube kèm tham số cắt (`=s…-c-fcrop64=…`) nên ảnh bị cắt vuông. Bỏ tham số, chỉ giới hạn cạnh dài
-     * để lấy đúng khung hình gốc (ngang / dọc / vuông).
-     */
     private fun uncropped(url: String): String {
         if (!url.contains("ggpht.com") && !url.contains("googleusercontent.com")) return url
-        // Phần tham số bắt đầu ở dấu "=" ĐẦU TIÊN (sau id ảnh); phía sau còn nhiều dấu "=" khác (fcrop64=...).
         val i = url.indexOf('=')
         return if (i > 0) url.substring(0, i) + "=s1600" else url
     }
@@ -206,7 +255,6 @@ object PostsRepository {
         )
     }
 
-    /** Trang bình luận đầu tiên của bài đăng (có nhớ tạm, dùng chung cho thẻ xem trước và panel bình luận). */
     suspend fun comments(post: PostItem, account: Account?): CommentPage {
         val key = cacheKey(post, account)
         synchronized(firstComments) { firstComments[key] }?.let { return it }
@@ -217,7 +265,6 @@ object PostsRepository {
 
     private suspend fun loadComments(post: PostItem, account: Account?): CommentPage {
         if (account == null) return readComments(post, null)
-        // Đăng nhập trước; không ra bình luận (lỗi hoặc rỗng) thì đọc ẩn danh để ít nhất vẫn xem được.
         val signed = try {
             readComments(post, account)
         } catch (e: CancellationException) {
@@ -264,7 +311,6 @@ object PostsRepository {
         return if (page.total != null) page else page.copy(total = post.comments)
     }
 
-    /** Đi từ một token tới khi ra bình luận (trang đầu của bài đăng có lúc chỉ có phần đầu và một token trang kế). */
     private suspend fun walk(first: String, account: Account?): CommentPage {
         var page = fetch(first, account)
         val tried = hashSetOf(first)
@@ -289,7 +335,6 @@ object PostsRepository {
         return page
     }
 
-    /** Một token, thử lần lượt các đường đọc (mặc định, WEB ẩn danh, WEB + tài khoản, TV) cho tới khi có bình luận. */
     private suspend fun fetch(token: String, account: Account?): CommentPage {
         val routes = buildList {
             if (account != null) add(3)
@@ -346,7 +391,6 @@ object PostsRepository {
         }
     }
 
-    /** Xóa nhớ tạm sau khi người dùng đăng/xóa bình luận để lần mở sau lấy bản mới. */
     fun forget(postId: String) {
         synchronized(firstComments) { firstComments.keys.removeAll { it.startsWith("$postId|") } }
     }

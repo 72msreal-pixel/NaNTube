@@ -130,7 +130,6 @@ class ShortChatSession {
     var sortIndex = 0
     val feeds = HashMap<Int, ShortChatSortFeed>()
     var disabled by mutableStateOf(false)
-    /** Chỉ dùng cho bài đăng cộng đồng: tham số tạo bình luận lấy từ chính trang bình luận. */
     var createParams: String? = null
     var loaded = false
     var loadedAt = 0L
@@ -756,9 +755,9 @@ private fun CommentRow(
                 }
             }
             val byCreator = c.creator || creator.matches(c)
-            val verified = rememberVerified(c, byCreator, creator.id)
+            val tick = rememberTick(c, byCreator, creator.id)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ChatNameTag(c.author, byCreator, verified, Modifier.weight(1f, fill = false))
+                ChatNameTag(c.author, byCreator, tick, Modifier.weight(1f, fill = false))
                 c.published?.let { Text(" • $it", fontSize = ChatMetaSize, lineHeight = ChatMetaLine, color = NanColors.TextSecondary, maxLines = 1) }
             }
             ExpandableChatBody(c.text, c.emojis, Modifier.padding(top = 2.dp))

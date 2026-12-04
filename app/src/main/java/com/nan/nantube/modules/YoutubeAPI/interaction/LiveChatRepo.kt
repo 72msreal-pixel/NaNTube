@@ -46,7 +46,7 @@ class ChatMessage(
     val photo: String?,
     val runs: List<ChatRun>,
     val role: ChatRole,
-    val verified: Boolean,
+    val tick: Tick,
     val badgeUrl: String?,
     val amount: String? = null,
     val channelId: String? = null,
@@ -54,7 +54,7 @@ class ChatMessage(
 ) {
     val text: String get() = runs.joinToString("") { if (it is ChatRun.Text) it.text else (it as ChatRun.Emoji).emoji.shortcut }
 
-    fun withMenuParams(params: String?) = ChatMessage(id, author, photo, runs, role, verified, badgeUrl, amount, channelId, params)
+    fun withMenuParams(params: String?) = ChatMessage(id, author, photo, runs, role, tick, badgeUrl, amount, channelId, params)
 }
 
 private val MENU_CHANNEL = Regex("\u0018(UC[\\w-]{22})")
@@ -99,9 +99,7 @@ data class ChatPoll(
     val handle get() = meta?.substringBefore(" • ")?.trim().orEmpty()
 
     fun asMessage(sameAuthorChannel: String?) =
-        ChatMessage(id, handle.ifBlank { "?" }, avatar, listOf(ChatRun.Text(question)), ChatRole.OWNER, false, null, null, menuChannelId(menuParams) ?: sameAuthorChannel, null)
-
-    fun summary() = "id=$id panel=$panelId voted=$voted " + choices.joinToString { "${it.text}:sel=${it.selected}:${it.percent}" }
+        ChatMessage(id, handle.ifBlank { "?" }, avatar, listOf(ChatRun.Text(question)), ChatRole.OWNER, Tick.NONE, null, null, menuChannelId(menuParams) ?: sameAuthorChannel, null)
 
     fun restoring(index: Int?) =
         if (index == null || voted) this else copy(choices = choices.mapIndexed { i, c -> c.mark(i == index) })
@@ -567,7 +565,6 @@ object LiveChatRepo {
         val account = webTwin(requested) ?: requested
         val endpoint = "live_chat/send_live_chat_vote"
         val body = JSONObject().put("params", voteParams)
-        DebugLog.poll("vote request route=$route kind=${account.kind}", "endpoint=$endpoint params=$voteParams")
         val json = when (route) {
             VoteRoute.AUTO -> {
                 if (account.kind == LoginKind.CODE) throw Exception(NO_WEB_SESSION)
@@ -579,7 +576,6 @@ object LiveChatRepo {
             }
             VoteRoute.API -> accountCall(endpoint, body, requested)
         }
-        DebugLog.poll("vote response", json)
         actionError(json)?.let { throw Exception(it) }
         val actions = json.optJSONArray("actions")
             ?: (json.dig("continuationContents", "liveChatContinuation") as? JSONObject)?.optJSONArray("actions")
@@ -669,10 +665,7 @@ object LiveChatRepo {
         return if (percent == null && ratio < 0f) null else PollTally(percent, ratio)
     }
 
-    private val POLL_ACTION = Regex("(?i)poll|panel|banner")
-
     private fun parsePoll(r: JSONObject, panelId: String?): ChatPoll? {
-        DebugLog.poll("poll renderer panelId=$panelId", r)
         val header = r.optJSONObject("header")?.optJSONObject("pollHeaderRenderer")
         val emojis = LinkedHashMap<String, String>()
         fun rich(node: Any?) = ytRichText(node).also { emojis += it.emojis }.text.ifBlank { null }
@@ -715,7 +708,6 @@ object LiveChatRepo {
         var unpinned = false
         for (i in 0 until (actions?.length() ?: 0)) {
             val a = actions?.optJSONObject(i) ?: continue
-            if (POLL_ACTION.containsMatchIn(a.keys().asSequence().joinToString(","))) DebugLog.poll("action", a)
             a.dig("addChatItemAction", "item")?.let { item -> parseItem(item as? JSONObject)?.let { messages += it } }
             (a.dig("removeChatItemAction", "targetItemId") as? String)?.let { removed += it }
             (a.dig("showLiveChatActionPanelAction", "panelToShow") as? JSONObject)?.let { p -> panelEvent(p)?.let { panelEvents += it } }
@@ -755,7 +747,7 @@ object LiveChatRepo {
         val id = r.optString("id").ifBlank { return null }
         val author = ytText(r.opt("authorName")) ?: return null
         var role = ChatRole.NORMAL
-        var verified = false
+        var tick = Tick.NONE
         var badge: String? = null
         val badges = r.optJSONArray("authorBadges")
         for (i in 0 until (badges?.length() ?: 0)) {
@@ -763,7 +755,8 @@ object LiveChatRepo {
             when (b.dig("icon", "iconType") as? String) {
                 "OWNER" -> role = ChatRole.OWNER
                 "MODERATOR" -> if (role != ChatRole.OWNER) role = ChatRole.MODERATOR
-                "VERIFIED" -> verified = true
+                "VERIFIED" -> if (tick == Tick.NONE) tick = Tick.CHECK
+                "OFFICIAL_ARTIST_BADGE", "AUDIO_BADGE" -> tick = Tick.ARTIST
                 else -> b.dig("customThumbnail", "thumbnails")?.let { t ->
                     badge = lastThumbnailUrl(t as? JSONArray)
                     if (role == ChatRole.NORMAL) role = ChatRole.MEMBER
@@ -783,7 +776,7 @@ object LiveChatRepo {
             }
         }
         return ChatMessage(
-            id, author, lastThumbnailUrl(r.dig("authorPhoto", "thumbnails") as? JSONArray), runs, role, verified, badge,
+            id, author, lastThumbnailUrl(r.dig("authorPhoto", "thumbnails") as? JSONArray), runs, role, tick, badge,
             amount = ytText(r.opt("purchaseAmountText")),
             channelId = r.optString("authorExternalChannelId").ifBlank { null },
             menuParams = r.dig("contextMenuEndpoint", "liveChatItemContextMenuEndpoint", "params")?.toString()?.ifBlank { null }

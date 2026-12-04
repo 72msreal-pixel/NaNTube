@@ -11,7 +11,6 @@ import org.json.JSONObject
 
 class ShowInfo(val updated: String?, val shorts: Boolean)
 
-/** Một trang "chương trình" (show): tập nổi bật, số mùa, menu chọn mùa/sắp xếp và danh sách tập. */
 class ShowPage(
     val title: String?,
     val hero: VideoItem?,
@@ -26,10 +25,6 @@ object ShowRepository {
     private const val PARAMS = "params:"
     private const val SHOW_PARAMS = "kgYCQAE%3D"
 
-    /**
-     * Show trên YouTube thực chất là một playlist: `browse` với `VL<playlistId>`.
-     * [token] null = tải lần đầu; "params:..." = chọn mùa bằng browse params; còn lại = continuation.
-     */
     suspend fun page(playlistId: String, account: Account?, token: String? = null): ShowPage {
         val id = playlistId.removePrefix("VL")
         val personal = account?.let {
@@ -62,7 +57,6 @@ object ShowRepository {
             ?: ytText(findKey(header, "pageHeaderViewModel")?.dig("title", "dynamicTextViewModel", "text"))
             ?: json.dig("metadata", "playlistMetadataRenderer", "title") as? String
 
-        // Nút "Phát" trong header (nếu có) trỏ tới tập nổi bật; nếu không thì dùng tập đầu tiên.
         val heroId = findKey(header, "watchEndpoint")?.optString("videoId")?.ifBlank { null }
         val hero = items.firstOrNull { it.id == heroId } ?: items.firstOrNull()
 
@@ -73,14 +67,12 @@ object ShowRepository {
             continuation = VideoRepository.findContinuation(json),
             options = options,
             selected = raw.indexOfFirst { it.optBoolean("selected") }.coerceAtLeast(0),
-            // Các lựa chọn có chữ số (vd. "Mùa 1", "Season 2") là mùa; không có thì coi như 1 mùa.
             seasons = options.count { o -> o.label.any(Char::isDigit) }.coerceAtLeast(1)
         )
     }
 
     private val infos = ConcurrentHashMap<String, ShowInfo>()
 
-    /** Thông tin phụ cho thẻ show: show Shorts có tập mở bằng reelWatchEndpoint; "cập nhật" là mục cuối trong thống kê của trang playlist thường. */
     suspend fun info(playlistId: String): ShowInfo? {
         infos[playlistId]?.let { return it }
         return try {

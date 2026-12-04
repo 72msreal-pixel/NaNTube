@@ -15,7 +15,6 @@ object InnerTube {
     internal const val BASE = "https://www.youtube.com/youtubei/v1/"
     private const val WEB_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
 
-    /** [allowEmpty]: phản hồi 2xx không có thân (YouTube hay trả vậy khi thích / bỏ thích) coi là `{}` thay vì lỗi. */
     suspend fun call(endpoint: String, extra: JSONObject, account: Account?, asWeb: Boolean = false, allowEmpty: Boolean = false): JSONObject {
         if (account?.kind == LoginKind.WEB) return webAccountCall(endpoint, extra, account, allowEmpty)
         val tv = account?.kind == LoginKind.CODE && !asWeb
@@ -46,7 +45,6 @@ object InnerTube {
     }
 
 
-    /** The ANDROID client is the only one that returns comment channel guidelines. */
     internal suspend fun callAndroid(endpoint: String, extra: JSONObject): JSONObject {
         val version = "20.10.38"
         val ua = "com.google.android.youtube/$version (Linux; U; Android 14) gzip"

@@ -48,6 +48,7 @@ import com.nan.nantube.ui.Avatar
 import com.nan.nantube.ui.NanColors
 import com.nan.nantube.ui.NotificationSheet
 import com.nan.nantube.ui.SubscribeButton
+import com.nan.nantube.data.Tick
 import com.nan.nantube.ui.VerifiedBadge
 import com.nan.nantube.ui.isOwnChannel
 import com.nan.nantube.ui.plainClickable
@@ -74,7 +75,7 @@ internal fun ChannelHeader(page: ChannelPage, account: Account?, onAbout: () -> 
                         page.name, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (page.verified) VerifiedBadge(16.dp, Modifier.padding(start = 8.dp), background = NanColors.Text, tint = NanColors.Background)
+                    if (page.tick != Tick.NONE) VerifiedBadge(page.tick, 16.dp, Modifier.padding(start = 8.dp), background = NanColors.Text, tint = NanColors.Background)
                 }
                 page.handle?.let { Text(it, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium) }
                 page.stats?.let { Text(it, fontSize = 12.sp, lineHeight = 18.sp, color = NanColors.TextSecondary) }

@@ -49,10 +49,6 @@ import com.nan.nantube.ui.IconClose
 private const val MAX_ZOOM = 5f
 private const val DOUBLE_TAP_ZOOM = 2.5f
 
-/**
- * Trình xem ảnh toàn màn hình của bài đăng: nền đen, bộ đếm "1 / 2" ở giữa trên, nút X bên phải,
- * vuốt ngang để đổi ảnh, chụm hai ngón hoặc chạm đúp để phóng to.
- */
 @Composable
 internal fun ImageViewer(images: List<String>, startIndex: Int, onClose: () -> Unit) {
     if (images.isEmpty()) return
@@ -90,7 +86,6 @@ internal fun ImageViewer(images: List<String>, startIndex: Int, onClose: () -> U
     }
 }
 
-/** Ảnh googleusercontent lấy bản gốc (`=s0`) cho nét khi phóng to; lỗi thì tự quay về URL ban đầu. */
 private fun fullSize(url: String): String {
     val host = url.substringAfter("://").substringBefore('/')
     if (!host.endsWith("ggpht.com") && !host.endsWith("googleusercontent.com")) return url
@@ -105,7 +100,6 @@ private fun ZoomableImage(url: String, current: Boolean) {
     var source by remember(url) { mutableStateOf(fullSize(url)) }
     var loading by remember(url) { mutableStateOf(true) }
 
-    // Rời khỏi trang này thì trả về cỡ gốc.
     LaunchedEffect(current) {
         if (!current) {
             scale = 1f
@@ -149,7 +143,6 @@ private fun ZoomableImage(url: String, current: Boolean) {
                             val applied = newScale / scale
                             val newOffset = if (newScale <= 1f) Offset.Zero
                             else clamp(offset * applied + pan + (centroid - center) * (1f - applied), newScale)
-                            // Chỉ giữ cử chỉ khi ảnh thật sự di chuyển / đổi cỡ; ở mép thì nhường cho việc vuốt sang ảnh khác.
                             if (newScale != scale || newOffset != offset) {
                                 scale = newScale
                                 offset = newOffset

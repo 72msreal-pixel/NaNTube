@@ -77,9 +77,6 @@ object NanStorage {
 
     private fun mirrorRoot() = appContext?.let { File(it.filesDir, MIRROR) }
 
-    fun logFile(name: String): File? = (if (hasAccess()) root else appContext?.filesDir)
-        ?.let { File(it, "logs/$name") }
-
     private fun ownerDir(account: Account?): String {
         val id = account?.id?.map { if (it.isLetterOrDigit() || it in "@._-") it else '_' }?.joinToString("")
         return "$ACCOUNTS/${id?.takeUnless { it.isBlank() || it == "." || it == ".." } ?: GUEST}"

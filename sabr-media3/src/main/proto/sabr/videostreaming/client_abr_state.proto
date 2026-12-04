@@ -44,7 +44,7 @@ message ClientAbrState {
   optional bool disable_streaming_xhr = 56;
   optional int64 field57 = 57;
   optional bool prefer_vp9 = 58;
-  optional int32 av1_quality_threshold = 59; // 2160
+  optional int32 av1_quality_threshold = 59;
   optional int32 field60 = 60;
   optional bool is_prefetch = 61;
   optional bool sabr_support_quality_constraints = 62;

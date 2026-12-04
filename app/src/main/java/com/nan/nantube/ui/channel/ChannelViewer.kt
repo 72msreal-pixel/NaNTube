@@ -67,7 +67,6 @@ object ChannelViewer {
 
     private val parked = HashMap<Any, List<ChannelSession>>()
 
-    /** Mỗi tab dưới giữ chồng kênh riêng: rời tab thì cất lại, quay về thì mở lại đúng chỗ cũ. */
     fun switch(from: Any, to: Any) {
         if (stack.isEmpty()) parked.remove(from) else parked[from] = stack.toList()
         stack.clear()

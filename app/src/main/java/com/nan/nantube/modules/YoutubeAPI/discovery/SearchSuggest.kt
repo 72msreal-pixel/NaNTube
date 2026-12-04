@@ -16,7 +16,6 @@ object SearchSuggest {
 
     suspend fun history(account: Account?): List<String> = if (account == null) emptyList() else fetch("", account)
 
-    /** Lịch sử tìm kiếm mới nhất từ server (bỏ cache). null = không liên lạc được với server. */
     suspend fun historyOrNull(account: Account): List<String>? = fetchRaw("", account, fresh = true)
 
     private suspend fun fetch(q: String, account: Account?): List<String> = fetchRaw(q, account, false) ?: emptyList()

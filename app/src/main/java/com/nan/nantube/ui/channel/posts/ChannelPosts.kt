@@ -95,7 +95,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-/** Trạng thái thay đổi được của một bài đăng (thích / không thích / thẻ bình luận xem trước). */
 internal class PostState(val post: PostItem) {
     var liked by mutableStateOf(post.liked)
     var disliked by mutableStateOf(post.disliked)
@@ -117,7 +116,7 @@ internal fun LazyListScope.channelPosts(feed: PostsFeed, account: Account?, onCo
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PostCard(state: PostState, account: Account?, onComments: (PostItem) -> Unit) {
+internal fun PostCard(state: PostState, account: Account?, onComments: (PostItem) -> Unit) {
     val post = state.post
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -125,7 +124,6 @@ private fun PostCard(state: PostState, account: Account?, onComments: (PostItem)
     val likeEffect = rememberTapEffect()
     val dislikeEffect = rememberTapEffect()
 
-    // Chỉ nạp bình luận xem trước khi bài đăng thật sự trượt vào màn hình (LazyColumn chỉ dựng mục đang thấy).
     LaunchedEffect(post.id, account?.id) {
         if (state.previewDone) return@LaunchedEffect
         try {
@@ -184,7 +182,6 @@ private fun PostCard(state: PostState, account: Account?, onComments: (PostItem)
         if (state.busy) return
         state.busy = true
         val turnOn = if (like) !state.liked else !state.disliked
-        // Hiệu ứng bắn tia như nút thích ở màn xem video: chỉ khi vừa BẬT thích; không thích thì chỉ nhún nhẹ.
         (if (like) likeEffect else dislikeEffect).play(burst = like && turnOn)
         val wasLiked = state.liked
         val wasDisliked = state.disliked
@@ -253,7 +250,6 @@ private fun PostCard(state: PostState, account: Account?, onComments: (PostItem)
                     }
                 )
             }
-            // Chỗ cắt chữ để "…Đọc thêm" nằm ngay cuối dòng thứ hai (giống YouTube), thay vì xuống dòng riêng.
             var cut by remember(post.id) { mutableStateOf<Int?>(null) }
             val shown = cut?.takeIf { !state.expanded }?.let { end ->
                 val keep = post.text.take(end).trimEnd().length
@@ -353,13 +349,11 @@ private fun PollOption(choice: PollChoice, showResults: Boolean, selected: Boole
     }
 }
 
-/** [compact]: cỡ nhỏ (thích / không thích); mặc định là cỡ thường (chia sẻ, bình luận). */
 @Composable
 private fun PostAction(icon: ImageVector, label: String?, effect: TapEffectState? = null, compact: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     val iconSize = if (compact) 20.dp else 24.dp
     val textSize = if (compact) 13.sp else 14.sp
     val gap = if (compact) 6.dp else 8.dp
-    // Không clip hàng này: tia bắn của tapEffect vẽ ra ngoài khung icon.
     val tint = if (enabled) LocalContentColor.current else NanColors.TextSecondary
     Row((if (enabled) Modifier.plainClickable(onClick) else Modifier).padding(horizontal = 4.dp, vertical = if (compact) 6.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(iconSize).tapEffect(effect, ring = false), tint = tint)
@@ -367,7 +361,6 @@ private fun PostAction(icon: ImageVector, label: String?, effect: TapEffectState
     }
 }
 
-/** Tô xanh + bấm được: liên kết (https://, www.), hashtag (#…) và nhắc kênh (@…). */
 private fun richPostText(text: String, blue: Color, onLink: (String) -> Unit, onMention: (String) -> Unit): AnnotatedString {
     val style = TextLinkStyles(SpanStyle(color = blue))
     return buildAnnotatedString {
@@ -396,7 +389,6 @@ private fun richPostText(text: String, blue: Color, onLink: (String) -> Unit, on
     }
 }
 
-/** Một ảnh: giữ đúng tỉ lệ gốc (ngang, dọc, vuông đều hiện đủ), chỉ giới hạn ở mức cực đoan. */
 @Composable
 private fun SingleImage(url: String, onOpen: () -> Unit) {
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
@@ -414,7 +406,6 @@ private fun SingleImage(url: String, onOpen: () -> Unit) {
 @Composable
 private fun ImageCarousel(images: List<String>, onOpen: (Int) -> Unit) {
     val pager = rememberPagerState(pageCount = { images.size })
-    // Khung theo tỉ lệ ảnh đầu (kẹp 4:5 … 16:9) để mọi trang cùng chiều cao, ảnh khác tỉ lệ được cắt vừa khung.
     var ratio by remember(images) { mutableStateOf<Float?>(null) }
     Box(Modifier.fillMaxWidth()) {
         HorizontalPager(
@@ -460,7 +451,6 @@ private fun VideoAttachment(video: VideoItem, onOpen: () -> Unit) {
 private const val SHEET_PEEK = 0.7f
 private const val SHEET_FULL = 0.92f
 
-/** Panel bình luận của bài đăng: dùng lại giao diện bình luận của Shorts. */
 @Composable
 internal fun PostCommentsSheet(post: PostItem, account: Account?, onSave: (VideoItem) -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()

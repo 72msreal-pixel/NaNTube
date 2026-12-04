@@ -10,10 +10,6 @@ data class ChannelRules(
     val ownerAvatar: String? = null
 )
 
-/**
- * Reads `channelGuidelinesBottomSheetModel.data` from an ANDROID-client comments page:
- * `welcomeMessage.content`, `channelGuidelines[].content` and the channel owner fields.
- */
 object ChannelRulesParser {
     fun find(root: JSONObject): ChannelRules? {
         for (model in findAllKeys(root, "channelGuidelinesBottomSheetModel")) {

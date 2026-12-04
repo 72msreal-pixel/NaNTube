@@ -28,14 +28,14 @@ message StreamerContext {
     optional float screen_height_inches = 40;
     optional int32 screen_pixel_density = 41;
     optional ClientFormFactor client_form_factor = 46;
-    optional int32 gmscore_version_code = 50; // e.g. 243731017
+    optional int32 gmscore_version_code = 50;
     optional int32 window_width_points = 55;
     optional int32 window_height_points = 56;
     optional int32 android_sdk_version = 64;
     optional float screen_density_float = 65;
     optional int64 utc_offset_minutes = 67;
     optional string time_zone = 80;
-    optional string chipset = 92; // e.g. "qcom;taro"
+    optional string chipset = 92;
     optional GLDeviceInfo gl_device_info = 102;
   }
 

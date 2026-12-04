@@ -43,15 +43,10 @@ object SearchHistory {
         InnerTube.callAny("history/clear_search_history", JSONObject().put("nop", "false"), account)
     }
 
-    /**
-     * Xóa 1 mục khỏi lịch sử tìm kiếm của tài khoản trên YouTube (complete/deleteitems, endpoint của ô tìm kiếm web),
-     * rồi hỏi lại server để chắc chắn mục đó đã mất. Trả về lịch sử mới của server nếu xóa thật sự thành công, ngược lại null.
-     */
     suspend fun removeFromAccount(account: Account, query: String): List<String>? {
         val q = query.trim()
         if (q.isEmpty()) return null
         val before = SearchSuggest.historyOrNull(account)
-        // Chỉ tin kết quả khi mục đã mất VÀ các mục khác vẫn còn. Danh sách rỗng bất ngờ = có thể tải lỗi, không coi là thành công.
         fun gone(list: List<String>?): Boolean {
             if (list == null || list.any { it.equals(q, ignoreCase = true) }) return false
             val others = before?.count { !it.equals(q, ignoreCase = true) } ?: 0
