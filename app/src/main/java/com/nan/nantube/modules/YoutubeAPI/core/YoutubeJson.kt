@@ -9,6 +9,11 @@ internal fun lastThumbnailUrl(node: Any?, resolveScheme: Boolean = true): String
     return if (resolveScheme && url.startsWith("//")) "https:$url" else url
 }
 
+private val AVATAR_SIZE = Regex("=s\\d+(?=-|$)")
+
+internal fun sharpAvatarUrl(node: Any?, px: Int = 256): String? =
+    lastThumbnailUrl(node)?.replace(AVATAR_SIZE, "=s$px")
+
 fun Any?.dig(vararg path: Any): Any? {
     var cur: Any? = this
     for (p in path) {

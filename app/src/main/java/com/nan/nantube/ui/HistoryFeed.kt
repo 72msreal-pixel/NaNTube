@@ -12,12 +12,16 @@ import com.nan.nantube.data.MusicDetector
 import com.nan.nantube.data.ShortDetector
 import com.nan.nantube.data.ChannelAvatars
 import com.nan.nantube.data.HistoryChip
+import com.nan.nantube.data.HomeCache
+import com.nan.nantube.data.Paged
 import com.nan.nantube.data.VideoItem
 import com.nan.nantube.data.VideoPage
 import com.nan.nantube.data.VideoRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 private const val ROUND = 12
 
@@ -25,9 +29,12 @@ private const val MAX_EMPTY_PAGES = 10
 
 const val MORE_RETRY_MS = 3_000L
 
+private const val CACHE_ITEMS = 20
+
 class HistoryFeed(
     private val forHistory: Boolean = false,
     private val localOnly: Boolean = false,
+    private val cacheKey: String? = null,
     private val firstPage: suspend (Account?) -> VideoPage
 ) {
     private var remoteItems by mutableStateOf<List<VideoItem>>(emptyList())
@@ -49,6 +56,12 @@ class HistoryFeed(
         private set
 
     private var removed = emptySet<String>()
+
+    fun seed(account: Account?) {
+        val key = cacheKey ?: return
+        if (remoteItems.isNotEmpty()) return
+        HomeCache.read(account, key, Long.MAX_VALUE)?.let { remoteItems = it.items }
+    }
 
     fun remove(account: Account?, id: String) {
         if (loadedKey != null && loadedKey != account?.id) return
@@ -106,6 +119,7 @@ class HistoryFeed(
             loading = true
             error = null
         }
+        val before = remoteItems
         try {
             var attempt = 0
             while (true) {
@@ -129,6 +143,9 @@ class HistoryFeed(
                     }
                     if (page.chips.isNotEmpty() || loadedKey != key) chips = page.chips
                     loadedKey = key
+                    if (cacheKey != null && remoteItems !== before) {
+                        HomeCache.write(account, cacheKey, Paged(remoteItems.take(CACHE_ITEMS), null), keepShorts = true)
+                    }
                     break
                 } catch (e: CancellationException) {
                     throw e
@@ -190,6 +207,14 @@ class LibraryCovers {
         private set
     private var key: String? = null
 
+    fun seed(account: Account?) {
+        if (account == null || key != null) return
+        key = account.id
+        val saved = HomeCache.readJson(account, CACHE_KEY, Long.MAX_VALUE) ?: return
+        saved.optJSONObject("covers")?.let { o -> covers = o.keys().asSequence().associateWith { o.getString(it) } }
+        saved.optJSONArray("music")?.let { a -> music = (0 until a.length()).map { a.getString(it) }.toSet() }
+    }
+
     suspend fun load(account: Account?) {
         val k = account?.id ?: ""
         if (key != k) {
@@ -201,6 +226,7 @@ class LibraryCovers {
         coroutineScope {
             REMOTE.forEach { list -> launch { fetch(list, account) } }
         }
+        HomeCache.writeJson(account, CACHE_KEY, JSONObject().put("covers", JSONObject(covers)).put("music", JSONArray(music.toList())))
     }
 
     private suspend fun fetch(list: String, account: Account) {
@@ -216,6 +242,8 @@ class LibraryCovers {
     }
 
     companion object {
+        private const val CACHE_KEY = "library_covers"
+
         const val LIST_LIKED = "liked"
         const val LIST_LATER = "later"
         const val LIST_UPLOADS = "uploads"

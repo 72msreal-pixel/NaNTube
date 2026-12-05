@@ -550,7 +550,7 @@ object InnerTube {
             channelName = item?.let { ytText(it.opt("accountName")) },
             handle = handle,
             subs = subs,
-            photo = item?.dig("accountPhoto", "thumbnails", 0, "url") as? String,
+            photo = sharpAvatarUrl(item.dig("accountPhoto", "thumbnails")),
             pageId = pageId(item)
         )
     }
@@ -643,7 +643,7 @@ object InnerTube {
         val name = ytText(header.opt("accountName")) ?: return null
         val email = ytText(header.opt("email"))
         val handle = ytText(header.opt("channelHandle"))
-        val photo = header.dig("accountPhoto", "thumbnails", 0, "url") as? String
+        val photo = sharpAvatarUrl(header.dig("accountPhoto", "thumbnails"))
         val base = Account(
             id = "web-", kind = LoginKind.WEB, name = name, handle = handle, email = email,
             photo = photo, authUser = slot

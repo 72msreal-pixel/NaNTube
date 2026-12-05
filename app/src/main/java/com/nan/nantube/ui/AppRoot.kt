@@ -142,9 +142,9 @@ fun AppRoot() {
     }
     val musicUi = remember { MusicUi() }
     val historyFeed = remember(account?.id) {
-        HistoryFeed(forHistory = true) { acc -> VideoRepository.historyPage(acc) }
+        HistoryFeed(forHistory = true, cacheKey = "history") { acc -> VideoRepository.historyPage(acc) }.also { it.seed(account) }
     }
-    val libraryCovers = remember { LibraryCovers() }
+    val libraryCovers = remember(account?.id) { LibraryCovers().also { it.seed(account) } }
 
     LaunchedEffect(account?.id) { shorts.load(account) }
     LaunchedEffect(account?.id) { musicUi.home.load(account, musicUi.submitted) }
