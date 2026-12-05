@@ -39,6 +39,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -625,21 +626,44 @@ fun VideoChatContent(video: VideoItem, account: Account?, imeOverlapPx: Int = 0,
 private fun CommentsAboutSheet(onDismiss: () -> Unit) {
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     DismissOnPopup(onDismiss)
+    // Thẻ nổi giống YouTube: sheet trong suốt, phần nhìn thấy cách mép 8dp và bo đều 4 góc
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = NanColors.Surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        containerColor = Color.Transparent,
+        contentColor = NanColors.Text,
+        scrimColor = Color.Black.copy(alpha = 0.6f),
+        shape = RectangleShape,
+        dragHandle = null
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
-            Text(tr(TextKey.IntroducingTheCommentsSection), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(NanColors.Popup)
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 8.dp)
+                    .size(width = 40.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(NanColors.adaptive(Color(0xFF4D4D4D), Color(0xFFCCCCCC)))
+            )
+            Text(
+                tr(TextKey.IntroducingTheCommentsSection),
+                fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 22.dp)
+            )
             Text(
                 buildAnnotatedString {
                     append(tr(TextKey.WhenYouSelectTopYouLlSee))
                     withStyle(SpanStyle(color = NanColors.Blue)) { append(tr(TextKey.LearnMore)) }
                 },
-                fontSize = 17.sp, lineHeight = 25.sp, color = NanColors.TextSecondary,
-                modifier = Modifier.padding(top = 16.dp).plainClickable { uriHandler.openUri(HELP_URL) }
+                fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp, color = NanColors.TextSecondary,
+                modifier = Modifier.padding(top = 12.dp).plainClickable { uriHandler.openUri(HELP_URL) }
             )
         }
     }
