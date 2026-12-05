@@ -1316,7 +1316,7 @@ private fun ChatText(m: ChatMessage, modifier: Modifier = Modifier, maxLines: In
                                 append(run.text.substring(last, mt.range.first))
                                 val u = mt.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'')
                                 val style = SpanStyle(color = colors.Blue, textDecoration = TextDecoration.Underline)
-                                withLink(LinkAnnotation.Url(u, TextLinkStyles(style))) {
+                                withLink(LinkAnnotation.Url(LinkPatterns.href(u), TextLinkStyles(style))) {
                                     append(if (u.length > 38) u.take(37) + "…" else u)
                                 }
                                 last = mt.range.first + u.length
@@ -1338,7 +1338,7 @@ private fun ChatText(m: ChatMessage, modifier: Modifier = Modifier, maxLines: In
     Text(built.first, modifier, fontSize = fontSize, lineHeight = (fontSize.value * 1.3f).sp, maxLines = maxLines, overflow = TextOverflow.Ellipsis, inlineContent = built.second)
 }
 
-private val UrlRegex = Regex("https?://\\S+")
+private val UrlRegex = Regex("https?://\\S+|" + LinkPatterns.bare())
 
 private val LocalTopRanks = compositionLocalOf<List<LiveChatRepo.LeaderboardEntry>> { emptyList() }
 
