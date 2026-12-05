@@ -137,7 +137,8 @@ fun InfoScreen(
     onSaveToPlaylist: (VideoItem) -> Unit,
     onSignIn: () -> Unit
 ) {
-    LaunchedEffect(account?.id) { covers.load(account) }
+    val context = LocalContext.current
+    LaunchedEffect(account?.id) { covers.load(account, context) }
     var local by remember(account?.id) { mutableStateOf<List<LocalPlaylist>>(emptyList()) }
     LaunchedEffect(account?.id) {
         LocalPlaylists.changes.collect { local = LocalPlaylists.list(account) }
@@ -169,7 +170,6 @@ fun InfoScreen(
     var sort by remember { mutableStateOf(LibrarySort.Recent) }
     var filter by remember { mutableStateOf<LibraryFilter?>(null) }
     var showSort by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingDelete by remember { mutableStateOf<LibraryItem?>(null) }
     val localCovers = remember(local, context) {

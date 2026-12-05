@@ -13,12 +13,17 @@ import com.nan.nantube.data.ShortDetector
 import com.nan.nantube.data.ChannelAvatars
 import com.nan.nantube.data.HistoryChip
 import com.nan.nantube.data.HomeCache
+import com.nan.nantube.data.SavedComments
+import com.nan.nantube.data.VideoDownloads
 import com.nan.nantube.data.Paged
 import com.nan.nantube.data.VideoItem
 import com.nan.nantube.data.VideoPage
 import com.nan.nantube.data.VideoRepository
+import android.content.Context
 import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -219,7 +224,7 @@ class LibraryCovers {
         saved.optJSONArray("music")?.let { a -> music = (0 until a.length()).map { a.getString(it) }.toSet() }
     }
 
-    suspend fun load(account: Account?) {
+    suspend fun load(account: Account?, context: Context) {
         val k = account?.id ?: ""
         if (key != k) {
             covers = emptyMap()
@@ -227,24 +232,33 @@ class LibraryCovers {
             key = k
             loadedAt = 0L
         }
-        if (account == null || SystemClock.elapsedRealtime() - loadedAt < RELOAD_MS) return
-        loadedAt = SystemClock.elapsedRealtime()
+        if (account == null) return
+        val now = SystemClock.elapsedRealtime()
+        val withRemote = now - loadedAt >= RELOAD_MS
+        if (withRemote) loadedAt = now
         coroutineScope {
-            REMOTE.forEach { list -> launch { fetch(list, account) } }
+            (if (withRemote) REMOTE + LOCAL else LOCAL).forEach { list -> launch { fetch(list, account, context) } }
         }
         HomeCache.writeJson(account, CACHE_KEY, JSONObject().put("covers", JSONObject(covers)).put("music", JSONArray(music.toList())))
     }
 
-    private suspend fun fetch(list: String, account: Account) {
+    private suspend fun fetch(list: String, account: Account, context: Context) {
         val items = try {
-            page(list, account).items
+            when (list) {
+                LIST_DOWNLOADS -> VideoDownloads.page(context, account).items
+                LIST_COMMENTS -> withContext(Dispatchers.IO) {
+                    SavedComments.all(account).mapNotNull { it.optString("video").takeIf(String::isNotBlank) }
+                        .map { VideoItem(it, "", null, null, null, false) }
+                }
+                else -> page(list, account).items
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             return
         }
-        items.firstOrNull()?.let { covers = covers + (list to it.coverThumbnail) }
-        if (list == LIST_SOUNDS || items.map(MusicDetector::applyCached).any { it.isMusic }) music = music + list
+        covers = items.firstOrNull()?.let { covers + (list to it.coverThumbnail) } ?: (covers - list)
+        if (list == LIST_SOUNDS || (isRemote(list) && items.map(MusicDetector::applyCached).any { it.isMusic })) music = music + list
     }
 
     companion object {

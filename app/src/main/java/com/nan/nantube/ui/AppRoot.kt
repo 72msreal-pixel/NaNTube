@@ -144,13 +144,14 @@ fun AppRoot() {
     val historyFeed = remember(account?.id) {
         HistoryFeed(forHistory = true, cacheKey = "history") { acc -> VideoRepository.historyPage(acc) }.also { it.seed(account) }
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val libraryCovers = remember(account?.id) { LibraryCovers().also { it.seed(account) } }
 
     LaunchedEffect(account?.id) { shorts.load(account) }
     LaunchedEffect(account?.id) { musicUi.home.load(account, musicUi.submitted) }
     LaunchedEffect(account?.id) {
         if (account == null) return@LaunchedEffect
-        launch { libraryCovers.load(account) }
+        launch { libraryCovers.load(account, context) }
     }
     val mainReady = mainFeed.items.isNotEmpty() || mainFeed.error != null || mainFeed.failures > 0
     LaunchedEffect(mainReady) { if (mainReady) SplashGate.ready = true }
