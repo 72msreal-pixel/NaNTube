@@ -181,9 +181,11 @@ object MusicPlayer {
         player?.let { return it }
         val context = checkNotNull(app)
         return ExoPlayer.Builder(context).build().also { p ->
+            // false: không xin/nhường audio focus, để game hay app khác giành focus cũng không làm ngắt nhạc phát nền
             p.setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false
             )
+            PlaybackFocus.attach(context, p, music = true)
             p.setHandleAudioBecomingNoisy(true)
             p.setWakeMode(C.WAKE_MODE_NETWORK)
             p.addListener(object : Player.Listener {
@@ -347,6 +349,7 @@ object MusicPlayer {
         historyJob?.cancel()
         app?.let { runCatching { it.stopService(Intent(it, MusicPlaybackService::class.java)) } }
         sessionPlayer = null
+        player?.let { PlaybackFocus.detach(it) }
         player?.release()
         player = null
         queue = emptyList()

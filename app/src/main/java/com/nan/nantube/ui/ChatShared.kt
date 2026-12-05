@@ -110,7 +110,7 @@ private val TIMESTAMP = "(?<![\\d:.])\\d{1,2}(?::\\d{2}){1,2}(?![\\d:])"
 private fun mentioned(text: String, emojis: Map<String, String>, blue: Color, stamps: Boolean) = buildAnnotatedString {
     var last = 0
     val emojiPattern = emojis.keys.joinToString("|") { Regex.escape(it) }.takeIf { it.isNotEmpty() }?.let { "$it|" }.orEmpty()
-    Regex(emojiPattern + "@[^\\s@]+|https?://\\S+" + if (stamps) "|$TIMESTAMP" else "").findAll(text).forEach { m ->
+    Regex(emojiPattern + "@[^\\s@]+|https?://\\S+|" + LinkPatterns.bare() + if (stamps) "|$TIMESTAMP" else "").findAll(text).forEach { m ->
         append(text.substring(last, m.range.first))
         when {
             m.value in emojis || m.value[0].isDigit() -> {
@@ -123,7 +123,7 @@ private fun mentioned(text: String, emojis: Map<String, String>, blue: Color, st
             }
             else -> {
                 val url = m.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'')
-                withLink(LinkAnnotation.Url(url, TextLinkStyles(SpanStyle(color = blue)))) { append(url) }
+                withLink(LinkAnnotation.Url(LinkPatterns.href(url), TextLinkStyles(SpanStyle(color = blue)))) { append(url) }
                 last = m.range.first + url.length
             }
         }
