@@ -368,14 +368,14 @@ private fun richPostText(text: String, blue: Color, onLink: (String) -> Unit, on
     val style = TextLinkStyles(SpanStyle(color = blue))
     return buildAnnotatedString {
         var last = 0
-        Regex("(https?://\\S+|www\\.\\S+)|(#[\\p{L}\\p{N}_]+)|((?<![\\p{L}\\p{N}_.])@[\\p{L}\\p{N}._-]+)").findAll(text).forEach { m ->
+        Regex("(https?://\\S+|www\\.\\S+|" + com.nan.nantube.ui.LinkPatterns.bare() + ")|(#[\\p{L}\\p{N}_]+)|((?<![\\p{L}\\p{N}_.])@[\\p{L}\\p{N}._-]+)").findAll(text).forEach { m ->
             append(text.substring(last, m.range.first))
             val link = m.groups[1]?.value
             val tag = m.groups[2]?.value
             when {
                 link != null -> {
                     val url = link.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'')
-                    val href = if (url.startsWith("www.", ignoreCase = true)) "https://$url" else url
+                    val href = com.nan.nantube.ui.LinkPatterns.href(url)
                     withLink(LinkAnnotation.Clickable("url", style) { onLink(href) }) { append(url) }
                     append(link.substring(url.length))
                 }

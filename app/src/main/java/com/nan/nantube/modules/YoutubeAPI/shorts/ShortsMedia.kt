@@ -92,6 +92,23 @@ object ShortsMedia {
         .setPrioritizeTimeOverSizeThresholds(true)
         .build()
 
+    /**
+     * Video / live: đệm xa hơn Shorts và chỉ phát lại sau khi mạng đã tải được vài giây.
+     * prioritizeTimeOverSize: luôn đệm đủ theo thời gian, không dừng tải sớm vì chạm ngưỡng dung lượng
+     * (video độ phân giải cao dễ chạm ngưỡng này khiến phát một chút rồi khựng).
+     * rebuffer 5s: khi hết đệm thì chờ đủ 5s mới phát tiếp, tránh vòng lặp phát 1-2 giây rồi lại load.
+     */
+    fun watchLoadControl(): LoadControl = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(30_000, 60_000, 1_500, 5_000)
+        .setPrioritizeTimeOverSizeThresholds(true)
+        .setBackBuffer(15_000, false)
+        .build()
+
+    fun musicLoadControl(): LoadControl = DefaultLoadControl.Builder()
+        .setBufferDurationsMs(30_000, 90_000, 1_500, 4_000)
+        .setPrioritizeTimeOverSizeThresholds(true)
+        .build()
+
     private class FailFastPolicy : DefaultLoadErrorHandlingPolicy(LOAD_RETRY_COUNT) {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
             val e = loadErrorInfo.exception
