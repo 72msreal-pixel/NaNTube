@@ -84,25 +84,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        NanStorage.init(this)
-        NanStorage.removeAccountBackup()
-        AccountStore.init(this)
-        LanguagePrefs.refreshDevice(this)
-        ChannelAvatars.init(this)
-        com.nan.nantube.data.InnerTube.initVisitor(this)
-        com.nan.nantube.data.PlaybackIdentity.init(this)
-        com.nan.nantube.data.SabrPrefs.init(this)
-        com.nan.nantube.data.PoToken.warmUp(this)
-        com.nan.nantube.data.PlayerJs.warmUp(this)
-        com.nan.nantube.data.HomeCache.init(this)
-        ShortsSeen.init(this)
-        SavedComments.init(this)
-        ShortDetector.init(this)
-        MusicDetector.init(this)
-        TvStore.init(this)
-        PipPrefs.init(this)
-        GeneralPrefs.init(this)
-        PrivacyPrefs.init(this)
+        AppInit.ensure(this)
+        ExitDiagnostics.report(this)
+        // Bị kill khi đang nghe nhạc (vd. chơi game) thì dựng lại thanh nhạc ở trạng thái tạm dừng.
+        com.nan.nantube.ui.MusicPlayer.restore(this, autoplay = false)
         ShortsBackground.attach(this)
         NewUploadsWorker.schedule(this)
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -277,6 +262,15 @@ class MainActivity : ComponentActivity() {
             !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) -> ShortsBackground.onAppHidden()
         }
         super.onStop()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            // Giảm RAM khi app xuống nền (vd. vào game) để ít bị hệ thống kill hơn: bỏ player Shorts đệm sẵn và cache ảnh.
+            com.nan.nantube.ui.ShortsPool.trimForMemory()
+            runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
+        }
     }
 
     override fun onPause() {

@@ -249,14 +249,16 @@ internal class WatchPlayback(
     initialOnTheGo: Boolean = false
 ) {
     val player: ExoPlayer = ExoPlayer.Builder(context)
-        .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 1_000, 2_500).build())
+        .setLoadControl(ShortsMedia.watchLoadControl())
         .build().apply {
             playWhenReady = true
             setWakeMode(C.WAKE_MODE_NETWORK)
+            // false: không xin/nhường audio focus, để game hay app khác giành focus cũng không làm ngắt nhạc phát nền
             setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-                true
+                false
             )
+            PlaybackFocus.attach(context, this)
         }
 
     var onTheGo by mutableStateOf(initialOnTheGo)
@@ -607,6 +609,7 @@ internal class WatchPlayback(
         released = true
         job?.cancel()
         scope.cancel()
+        PlaybackFocus.detach(player)
         player.release()
         if (PipState.watchPb === this) PipState.watchPb = null
     }

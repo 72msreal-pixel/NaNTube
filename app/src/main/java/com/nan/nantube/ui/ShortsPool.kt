@@ -315,6 +315,14 @@ object ShortsPool {
         start(slot)
     }
 
+    /** App xuống nền / máy thiếu RAM: giải phóng các player Shorts đang đệm sẵn nếu không có Shorts nào đang phát. */
+    fun trimForMemory() {
+        if (ShortsMini.open || PipState.inPip) return
+        trimJob?.cancel()
+        claimed = emptySet()
+        trimUnclaimed()
+    }
+
     fun pagerGone() {
         if (ShortsMini.open) return
         pauseAll()
@@ -373,6 +381,7 @@ object ShortsPool {
         slot.released = true
         slot.job?.cancel()
         slot.retryJob?.cancel()
+        PlaybackFocus.detach(slot.player)
         slot.player.release()
     }
 
@@ -386,10 +395,12 @@ object ShortsPool {
                 playbackParameters = PlaybackParameters(ShortsPool.speed)
                 playWhenReady = false
                 setWakeMode(C.WAKE_MODE_NETWORK)
+                // false: không xin/nhường audio focus, để game hay app khác giành focus cũng không làm ngắt nhạc phát nền
                 setAudioAttributes(
                     AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-                    true
+                    false
                 )
+                PlaybackFocus.attach(context, this)
             }
         val slot = ShortSlot(video, player)
         player.addListener(object : Player.Listener {

@@ -16,7 +16,15 @@ class MusicPlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val player = MusicPlayer.sessionPlayer()
+        var player = MusicPlayer.sessionPlayer()
+        if (player == null) {
+            // Hệ thống khởi động lại service sau khi app bị kill: thử lấy lại phiên nhạc đã lưu và tự phát tiếp.
+            runCatching {
+                AppInit.ensure(this)
+                MusicPlayer.restore(this, autoplay = true)
+            }
+            player = MusicPlayer.sessionPlayer()
+        }
         if (player == null) {
             stopSelf()
             return

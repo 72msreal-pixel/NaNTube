@@ -40,6 +40,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class Track(val id: String, val title: String, val artist: String?, val art: String?, val local: Boolean = false) {
     fun asVideo() = VideoItem(id, title, artist, null, null, false, music = true)
@@ -157,13 +159,100 @@ object MusicPlayer {
 
     fun play(context: Context, account: Account?, tracks: List<Track>, start: Int, label: String, open: Boolean = true) {
         if (tracks.isEmpty()) return
+        // Nghe nhạc nền cũng cần được miễn tối ưu pin, nếu không máy (nhất là Samsung) dễ kill app khi chơi game. Chỉ hỏi một lần.
+        BackgroundPlay.played = true
+        (context as? android.app.Activity)?.let { BackgroundPlay.askOnce(it) }
         app = context.applicationContext
         this.account = account
         queue = tracks
         this.label = label
         past.clear()
         if (open) expanded = true
+        saveQueue()
         load(start.coerceIn(0, tracks.size - 1))
+    }
+
+    // ---- Lưu / khôi phục phiên phát: để bị hệ điều hành kill (Game Booster, tiết kiệm pin...) vẫn lấy lại được bài đang nghe ----
+    private const val SESSION_PREFS = "nantube_music_session"
+    private const val SESSION_MAX_AGE_MS = 6L * 60 * 60 * 1000
+    private var saveJob: Job? = null
+
+    private fun sessionPrefs() = app?.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE)
+
+    private fun saveQueue() {
+        val prefs = sessionPrefs() ?: return
+        val arr = JSONArray()
+        queue.forEach {
+            arr.put(
+                JSONObject().put("id", it.id).put("title", it.title)
+                    .put("artist", it.artist ?: JSONObject.NULL).put("art", it.art ?: JSONObject.NULL).put("local", it.local)
+            )
+        }
+        prefs.edit().putString("queue", arr.toString()).putString("label", label)
+            .putString("account", account?.id).apply()
+    }
+
+    private fun saveState() {
+        val prefs = sessionPrefs() ?: return
+        if (current == null) return
+        prefs.edit().putInt("index", index).putLong("position", position())
+            .putBoolean("playing", player?.playWhenReady == true)
+            .putBoolean("shuffle", shuffle).putString("repeat", repeat.name)
+            .putLong("saved_at", System.currentTimeMillis()).apply()
+    }
+
+    private fun startSaving() {
+        if (saveJob?.isActive == true) return
+        saveJob = scope.launch {
+            while (true) {
+                delay(5_000)
+                saveState()
+            }
+        }
+    }
+
+    private fun clearSession() {
+        saveJob?.cancel()
+        saveJob = null
+        sessionPrefs()?.edit()?.clear()?.apply()
+    }
+
+    /**
+     * Khôi phục phiên đã lưu. autoplay = true dùng khi service bị hệ thống khởi động lại sau khi app bị kill:
+     * chỉ tự phát nếu lúc bị kill nhạc đang chạy và chưa quá 6 giờ. autoplay = false thì chỉ dựng lại thanh nhạc ở trạng thái tạm dừng.
+     */
+    fun restore(context: Context, autoplay: Boolean): Boolean {
+        if (queue.isNotEmpty() || player != null) return false
+        val prefs = context.applicationContext.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE)
+        val savedAt = prefs.getLong("saved_at", 0L)
+        if (savedAt == 0L || System.currentTimeMillis() - savedAt > SESSION_MAX_AGE_MS) return false
+        val tracks = try {
+            val arr = JSONArray(prefs.getString("queue", "[]"))
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                Track(
+                    o.getString("id"), o.getString("title"),
+                    o.optString("artist").takeIf { s -> s.isNotBlank() && s != "null" },
+                    o.optString("art").takeIf { s -> s.isNotBlank() && s != "null" },
+                    o.optBoolean("local", false)
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (tracks.isEmpty()) return false
+        val at = prefs.getInt("index", 0).coerceIn(0, tracks.size - 1)
+        val wasPlaying = prefs.getBoolean("playing", false)
+        app = context.applicationContext
+        account = prefs.getString("account", null)?.let { id -> com.nan.nantube.data.AccountStore.accounts.firstOrNull { it.id == id } }
+        queue = tracks
+        label = prefs.getString("label", null) ?: label
+        shuffle = prefs.getBoolean("shuffle", false)
+        repeat = runCatching { RepeatKind.valueOf(prefs.getString("repeat", null) ?: "All") }.getOrDefault(RepeatKind.All)
+        past.clear()
+        ensurePlayer() // tạo player ngay để MusicPlaybackService lấy được session
+        load(at, resumeMs = prefs.getLong("position", 0L), play = autoplay && wasPlaying)
+        return true
     }
 
     fun playItems(context: Context, account: Account?, items: List<MusicItem>, tapped: MusicItem, label: String) {
@@ -180,14 +269,16 @@ object MusicPlayer {
     private fun ensurePlayer(): ExoPlayer {
         player?.let { return it }
         val context = checkNotNull(app)
-        return ExoPlayer.Builder(context).build().also { p ->
+        return ExoPlayer.Builder(context).setLoadControl(ShortsMedia.musicLoadControl()).build().also { p ->
+            // false: không xin/nhường audio focus, để game hay app khác giành focus cũng không làm ngắt nhạc phát nền
             p.setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false
             )
+            PlaybackFocus.attach(context, p, music = true)
             p.setHandleAudioBecomingNoisy(true)
             p.setWakeMode(C.WAKE_MODE_NETWORK)
             p.addListener(object : Player.Listener {
-                override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+                override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying; saveState() }
                 override fun onPlaybackStateChanged(state: Int) {
                     when (state) {
                         Player.STATE_BUFFERING -> loading = true
@@ -202,7 +293,7 @@ object MusicPlayer {
         }
     }
 
-    private fun load(i: Int, resumeMs: Long = 0L) {
+    private fun load(i: Int, resumeMs: Long = 0L, play: Boolean = true) {
         val track = queue.getOrNull(i) ?: return
         index = i
         liked = likedCache[track.id] ?: false
@@ -216,9 +307,11 @@ object MusicPlayer {
                 val p = ensurePlayer()
                 p.setMediaSource(source, resumeMs)
                 p.prepare()
-                p.playWhenReady = true
-                startService()
-                trackHistory(track)
+                p.playWhenReady = play
+                if (play) startService()
+                startSaving()
+                saveState()
+                if (play) trackHistory(track)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -332,12 +425,13 @@ object MusicPlayer {
     fun toggle() {
         val p = player ?: return
         if (error != null) { load(index); return }
-        if (p.isPlaying) p.pause() else p.play()
+        if (p.isPlaying) p.pause() else { p.play(); startService() }
+        saveState()
     }
 
     fun retry() = load(index)
     fun seekTo(ms: Long) { currentPlayer()?.seekTo(ms.coerceIn(0L, duration().takeIf { it > 0L } ?: Long.MAX_VALUE)) }
-    fun toggleShuffle() { shuffle = !shuffle }
+    fun toggleShuffle() { shuffle = !shuffle; saveState() }
     fun cycleRepeat() {
         repeat = when (repeat) { RepeatKind.All -> RepeatKind.One; RepeatKind.One -> RepeatKind.Off; RepeatKind.Off -> RepeatKind.All }
     }
@@ -347,6 +441,7 @@ object MusicPlayer {
         historyJob?.cancel()
         app?.let { runCatching { it.stopService(Intent(it, MusicPlaybackService::class.java)) } }
         sessionPlayer = null
+        player?.let { PlaybackFocus.detach(it) }
         player?.release()
         player = null
         queue = emptyList()
@@ -355,5 +450,6 @@ object MusicPlayer {
         loading = false
         error = null
         expanded = false
+        clearSession()
     }
 }

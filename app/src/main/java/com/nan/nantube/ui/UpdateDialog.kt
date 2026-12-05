@@ -129,8 +129,8 @@ fun UpdatePrompt() {
                 Text(tr(TextKey.UpdateFailed), fontSize = 14.sp, color = PromptRed, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
             }
-            val label = if (stage == AppUpdater.Stage.Ready) TextKey.UpdateInstall else TextKey.UpdateNow
-            PrimaryButton(tr(label)) {
+            // Chưa tải xong: "Cài đặt". Tải xong (Ready): đổi thành "Cập nhật".
+            PrimaryButton(tr(if (stage == AppUpdater.Stage.Ready) TextKey.UpdateNow else TextKey.UpdateInstall)) {
                 if (stage == AppUpdater.Stage.Ready) install() else AppUpdater.download(context)
             }
             Spacer(Modifier.height(6.dp))

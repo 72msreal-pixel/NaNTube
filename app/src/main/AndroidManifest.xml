@@ -72,6 +72,15 @@
             </intent-filter>
         </service>
 
+        <!-- Cho phép bấm Phát trên thông báo / tai nghe khi app đã bị kill: service được dựng lại và phát tiếp phiên đã lưu -->
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".ui.ShortsPlaybackService"
             android:exported="false"
