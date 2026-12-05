@@ -186,7 +186,7 @@ private fun buildNodes(items: List<CommentItem>, depth: Int, rootId: String, ope
 private fun topNodes(items: List<CommentItem>) = items.map { VideoChatNode(it, 0, it.id) }
 
 @Composable
-fun VideoChatContent(video: VideoItem, account: Account?, imeOverlapPx: Int = 0, onSave: (VideoItem) -> Unit = {}, onClose: () -> Unit) {
+fun VideoChatContent(video: VideoItem, account: Account?, imeOverlapPx: Int = 0, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -590,7 +590,7 @@ fun VideoChatContent(video: VideoItem, account: Account?, imeOverlapPx: Int = 0,
                 )
                 else -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 6.dp)) {
                     items(nodes, key = { it.item.id }) { node ->
-                        CommentBlock(node, video, account, creator, onSave, onVote = ::vote, onReply = ::startReply, onOpen = ::openReplies,
+                        CommentBlock(node, video, account, creator, onVote = ::vote, onReply = ::startReply, onOpen = ::openReplies,
                             onEdit = ::startEdit, onDelete = ::delete)
                     }
                     if (loadingMore) item { LoadingFooter() }
@@ -675,7 +675,6 @@ private fun CommentBlock(
     video: VideoItem,
     account: Account?,
     creator: OwnerRef,
-    onSave: (VideoItem) -> Unit,
     onVote: (VideoChatNode, Boolean, TapEffectState) -> Unit,
     onReply: (VideoChatNode) -> Unit,
     onOpen: (VideoChatNode) -> Unit,
@@ -697,12 +696,12 @@ private fun CommentBlock(
     val hasKids = shown.isNotEmpty() || links.isNotEmpty()
     val nest = node.depth < MAX_NEST
     Column(Modifier.fillMaxWidth().padding(start = if (node.depth == 0) 12.dp else 0.dp)) {
-        CommentRow(node, video, account, creator, onSave, avatar, joined = hasKids && nest, onVote = onVote, onReply = onReply, onEdit = onEdit, onDelete = onDelete)
+        CommentRow(node, video, account, creator, avatar, joined = hasKids && nest, onVote = onVote, onReply = onReply, onEdit = onEdit, onDelete = onDelete)
         if (hasKids) Column(if (nest) Modifier.padding(start = avatar / 2) else Modifier) {
             shown.forEachIndexed { i, child ->
                 val last = i == shown.lastIndex && links.isEmpty()
                 Connector(last, nested = nest, curveY = 6.dp + avatarSize(child.depth) / 2) {
-                    CommentBlock(child, video, account, creator, onSave, onVote, onReply, onOpen, onEdit, onDelete)
+                    CommentBlock(child, video, account, creator, onVote, onReply, onOpen, onEdit, onDelete)
                 }
             }
             links.forEachIndexed { i, link ->
@@ -767,7 +766,6 @@ private fun CommentRow(
     video: VideoItem,
     account: Account?,
     creator: OwnerRef,
-    onSave: (VideoItem) -> Unit,
     avatar: Dp,
     joined: Boolean,
     onVote: (VideoChatNode, Boolean, TapEffectState) -> Unit,
@@ -852,8 +850,7 @@ private fun CommentRow(
                 else MenuItem(Lucide.Copy, tr(TextKey.Copy)) { menu = false; copy(c.author, tr(TextKey.NameCopied)) }
                 MenuItem(if (SavedComments.contains(account, c.id)) BookmarkFilled else BookmarkOutline, if (SavedComments.contains(account, c.id)) tr(TextKey.Unsave) else tr(TextKey.Save)) {
                     menu = false
-                    if (SavedComments.toggle(account, video.id, c)) onSave(video)
-                    else Toast.makeText(context, tr(TextKey.CommentUnsaved), Toast.LENGTH_SHORT).show()
+                    toggleSavedComment(context, account, video.id, c)
                 }
             }
         }

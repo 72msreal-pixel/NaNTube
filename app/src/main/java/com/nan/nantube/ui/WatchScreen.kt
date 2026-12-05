@@ -1411,7 +1411,7 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
                             )
                             WatchPanel.Comments ->
                                 if (chatLive) LiveChatContent(video = video, account = account, channelId = info?.channelId ?: video.channelId, subscribed = subscribed, onClose = ::closePanel)
-                                else WatchComments(pb, video, account, onSave, ::closePanel)
+                                else WatchComments(pb, video, account, ::closePanel)
                         }
                     }
                 }
@@ -1439,7 +1439,7 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
                 modifier = if (chatLive) Modifier else Modifier.imePadding()
             ) {
                 if (chatLive) LiveChatContent(video = video, account = account, channelId = info?.channelId ?: video.channelId, subscribed = subscribed, onClose = { fsComments = false })
-                else WatchComments(pb, video, account, onSave) { fsComments = false }
+                else WatchComments(pb, video, account) { fsComments = false }
             }
         }
 
@@ -1518,8 +1518,8 @@ private fun WatchCommentSeek(pb: WatchPlayback, content: @Composable () -> Unit)
     ProvideCommentSeek({ pb.durationMs }, pb::seekTo, content)
 
 @Composable
-private fun WatchComments(pb: WatchPlayback, video: VideoItem, account: Account?, onSave: (VideoItem) -> Unit, onClose: () -> Unit) =
-    WatchCommentSeek(pb) { VideoChatContent(video = video, account = account, onSave = onSave, onClose = onClose) }
+private fun WatchComments(pb: WatchPlayback, video: VideoItem, account: Account?, onClose: () -> Unit) =
+    WatchCommentSeek(pb) { VideoChatContent(video = video, account = account, onClose = onClose) }
 
 @Composable
 private fun UpcomingBanner(event: UpcomingEvent, notifyOn: Boolean, onNotify: () -> Unit, onStart: () -> Unit, modifier: Modifier = Modifier) {

@@ -886,7 +886,7 @@ private fun ShortsPager(
                         onDismiss = { closeSheet() }
                     )
                     ShortPanel.Comments -> ProvideCommentSeek({ curSlot?.player?.duration ?: 0L }, { curSlot?.player?.seekTo(it) }) {
-                        ShortChatContent(video = curVideo, account = account, imeOverlapPx = imeOverlapPx, onSave = onSave, onClose = { closeSheet() })
+                        ShortChatContent(video = curVideo, account = account, imeOverlapPx = imeOverlapPx, onClose = { closeSheet() })
                     }
                     ShortPanel.Transcript -> TranscriptContent(
                         tracks = curMeta?.captionTracks.orEmpty(),

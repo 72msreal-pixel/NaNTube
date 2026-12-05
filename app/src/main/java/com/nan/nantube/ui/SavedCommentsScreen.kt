@@ -29,7 +29,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Lucide
+import android.content.Context
+import android.widget.Toast
 import com.nan.nantube.data.Account
+import com.nan.nantube.data.CommentItem
 import com.nan.nantube.data.SavedComments
 import com.nan.nantube.data.VideoItem
 
@@ -77,4 +80,9 @@ fun SavedCommentsScreen(account: Account?, onBack: () -> Unit) {
             }
         }
     }
+}
+
+fun toggleSavedComment(context: Context, account: Account?, videoId: String, comment: CommentItem) {
+    val saved = SavedComments.toggle(account, videoId, comment)
+    Toast.makeText(context, tr(if (saved) TextKey.CommentSaved else TextKey.CommentUnsaved), Toast.LENGTH_SHORT).show()
 }
