@@ -126,8 +126,9 @@ class MainActivity : ComponentActivity() {
                     var showSplash by rememberSaveable { mutableStateOf(true) }
                     Box(Modifier.fillMaxSize()) {
                         AppRoot()
-                        StorageAccessPrompt(accessTick, onGrant = ::requestStorageAccess)
+                        if (!showSplash) StorageAccessPrompt(accessTick, onGrant = ::requestStorageAccess)
                         if (showSplash) SplashIntro(onFinished = { showSplash = false })
+                        else if (!PipState.inPip) com.nan.nantube.ui.UpdatePrompt()
                     }
                 }
             }

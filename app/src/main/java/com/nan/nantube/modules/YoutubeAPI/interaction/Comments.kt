@@ -261,12 +261,30 @@ object CommentsRepository {
         token: String, account: Account? = null, tv: Boolean = false,
         videoId: String? = null, rootId: String? = null
     ): CommentPage {
-        if (token in browseTokens) return probe(token, account, if (account != null) 3 else 4).page
-        val read = next(JSONObject().put("continuation", token), account, tv)
+        if (token in browseTokens) return browseMore(token, account)
+        val read = try {
+            next(JSONObject().put("continuation", token), account, tv)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Token của bài đăng/kênh là loại BROWSE: gửi vào endpoint "next" sẽ bị HTTP 400 => thử lại bằng "browse"
+            val viaBrowse = try {
+                browseMore(token, account)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (_: Exception) {
+                null
+            }
+            if (viaBrowse != null && (viaBrowse.items.isNotEmpty() || viaBrowse.token != null)) {
+                browseTokens.add(token)
+                return viaBrowse
+            }
+            throw e
+        }
         val page = parse(read)
         if (page.items.isEmpty() && page.token == null && page.sorts.isEmpty()) {
             val viaBrowse = try {
-                probe(token, account, if (account != null) 3 else 4).page
+                browseMore(token, account)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -279,6 +297,23 @@ object CommentsRepository {
         }
         if (tv && videoId != null && rootId == null) sortIndexByToken[token]?.let { activeSort[videoId] = it }
         return if (tv && videoId != null) enrichHearts(page, videoId, rootId) else page
+    }
+
+    private suspend fun browseMore(token: String, account: Account?): CommentPage {
+        var failure: Exception? = null
+        var best: CommentPage? = null
+        for (route in listOfNotNull(if (account != null) 3 else null, 4)) {
+            try {
+                val page = probe(token, account, route).page
+                if (page.items.isNotEmpty() || page.token != null) return page
+                if (best == null) best = page
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (failure == null) failure = e
+            }
+        }
+        return best ?: throw (failure ?: IllegalStateException(tr(TextKey.UnableToLoadComments)))
     }
 
     internal class Probe(val raw: JSONObject, val page: CommentPage)

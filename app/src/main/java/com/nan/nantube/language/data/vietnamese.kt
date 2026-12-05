@@ -638,10 +638,10 @@ internal fun vietnamese() = arrayOf(
     "Ẩn bớt",
     "Xem thêm",
     "Không phát được video này.",
-    "Giữ dữ liệu khi gỡ app",
-    "NaNTube sẽ lưu video đã tải và bình luận đã lưu (riêng từng tài khoản) vào thư mục NaNTube trong bộ nhớ máy. ",
-    "Gỡ app rồi cài lại, dữ liệu vẫn còn. Hãy bật \"Cho phép quản lý tất cả tệp\" cho NaNTube ở màn tiếp theo.",
-    "Cấp quyền",
+    "Giữ lại dữ liệu?",
+    "Cho phép truy cập tệp để video đã tải và bình luận đã lưu không mất khi gỡ app.",
+    "",
+    "Cho phép",
     "Để sau",
     "Hãy nhớ tôn trọng người dùng khác khi đăng bình luận bằng cách tuân thủ Nguyên tắc cộng đồng của YouTube. ",
     "Giới thiệu về phần bình luận",
@@ -871,5 +871,11 @@ internal fun vietnamese() = arrayOf(
     "Đã tham gia {0}",
     "{0} năm trước",
     "{0} tháng trước",
-    "{0} ngày trước"
+    "{0} ngày trước",
+    "Có bản mới",
+    "Cập nhật",
+    "Cài đặt",
+    "Đang tải {0}%",
+    "Lỗi rồi, thử lại nhé",
+    "Bật cho phép cài đặt rồi quay lại nhé"
 )
