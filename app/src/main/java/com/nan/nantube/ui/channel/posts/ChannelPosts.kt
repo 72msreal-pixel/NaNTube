@@ -455,7 +455,7 @@ private const val SHEET_PEEK = 0.7f
 private const val SHEET_FULL = 0.92f
 
 @Composable
-internal fun PostCommentsSheet(post: PostItem, account: Account?, onSave: (VideoItem) -> Unit, onClose: () -> Unit) {
+internal fun PostCommentsSheet(post: PostItem, account: Account?, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val sheet = remember { PanelSheet(scope, SHEET_PEEK, SHEET_FULL) }
     var boxHeight by remember { mutableIntStateOf(0) }
@@ -481,7 +481,6 @@ internal fun PostCommentsSheet(post: PostItem, account: Account?, onSave: (Video
                 ShortChatContent(
                     video = pseudo,
                     account = account,
-                    onSave = onSave,
                     firstPage = { acc -> PostsRepository.comments(post, acc) },
                     onClose = { sheet.close { onClose() } }
                 )

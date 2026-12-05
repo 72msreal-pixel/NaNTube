@@ -71,7 +71,7 @@ internal fun ChannelContent(session: ChannelSession, page: ChannelPage, account:
             }
         }
         session.commentsFor?.let { post ->
-            PostCommentsSheet(post, postAccount, onSaveToPlaylist) { session.commentsFor = null }
+            PostCommentsSheet(post, postAccount) { session.commentsFor = null }
         }
     }
 }

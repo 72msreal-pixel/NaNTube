@@ -198,7 +198,7 @@ fun MainFeedScreen(
             }
         }
     }
-    commentsFor?.let { PostCommentsSheet(it, postAccount, onSaveToPlaylist) { commentsFor = null } }
+    commentsFor?.let { PostCommentsSheet(it, postAccount) { commentsFor = null } }
     }
 }
 
