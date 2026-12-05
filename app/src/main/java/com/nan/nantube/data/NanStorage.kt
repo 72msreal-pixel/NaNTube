@@ -75,6 +75,8 @@ object NanStorage {
 
     val root: File get() = File(Environment.getExternalStorageDirectory(), FOLDER)
 
+    fun file(path: String): File? = if (hasAccess()) File(root, path) else mirrorRoot()?.let { File(it, path) }
+
     private fun mirrorRoot() = appContext?.let { File(it.filesDir, MIRROR) }
 
     private fun ownerDir(account: Account?): String {

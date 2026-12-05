@@ -2,6 +2,7 @@
 
 package com.nan.nantube.ui
 
+import com.nan.nantube.data.DebugLog
 import com.nan.nantube.data.LanguagePrefs
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
@@ -362,6 +363,7 @@ internal class WatchPlayback(
                     player.prepare()
                     return
                 }
+                DebugLog.log("Xem video", "${video.id} lỗi phát ${error.errorCodeName}, nền=${!ShortsBackground.appVisible}, lần thử=$tries", error)
                 failReason = tr(TextKey.TransmitError0, error.errorCodeName) + (error.cause?.message?.let { " ($it)" } ?: "")
                 recover(ShortsMedia.isRefused(error))
             }
@@ -442,6 +444,7 @@ internal class WatchPlayback(
                     waiting = true
                     buffering = false
                 } else {
+                    DebugLog.log("Xem video", "${video.id} lỗi lấy luồng, nền=${!ShortsBackground.appVisible}", e)
                     failReason = e.message?.take(300)
                     recover()
                 }
@@ -458,6 +461,7 @@ internal class WatchPlayback(
         if (tries >= MAX_RECOVERY) {
             if (lastResortUsed) {
                 failed = true
+                DebugLog.log("Xem video", "${video.id} bỏ cuộc sau nhiều lần thử")
                 return
             }
             lastResortUsed = true

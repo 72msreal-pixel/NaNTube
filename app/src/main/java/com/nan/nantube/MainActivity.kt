@@ -266,6 +266,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        com.nan.nantube.data.DebugLog.log("Bộ nhớ", "onTrimMemory mức $level")
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             // Giảm RAM khi app xuống nền (vd. vào game) để ít bị hệ thống kill hơn: bỏ player Shorts đệm sẵn và cache ảnh.
             com.nan.nantube.ui.ShortsPool.trimForMemory()

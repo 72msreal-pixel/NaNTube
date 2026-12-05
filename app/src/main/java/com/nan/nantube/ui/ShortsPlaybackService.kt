@@ -1,5 +1,6 @@
 package com.nan.nantube.ui
 
+import com.nan.nantube.data.DebugLog
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import android.app.Notification
@@ -188,8 +189,9 @@ class ShortsPlaybackService : Service() {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             else startForeground(NOTIFICATION_ID, notification)
             foregroundNow = true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             foregroundNow = false
+            DebugLog.log("Dịch vụ nền", "startForeground lỗi", e)
         }
     }
 
@@ -249,7 +251,8 @@ class ShortsPlaybackService : Service() {
             try {
                 val intent = Intent(context, ShortsPlaybackService::class.java)
                 if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                DebugLog.log("Dịch vụ nền", "Không khởi động được ShortsPlaybackService", e)
             }
         }
 

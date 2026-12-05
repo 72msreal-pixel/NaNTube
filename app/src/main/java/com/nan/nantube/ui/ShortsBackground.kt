@@ -1,5 +1,7 @@
 package com.nan.nantube.ui
 
+import com.nan.nantube.MusicPlaybackService
+import com.nan.nantube.data.DebugLog
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -132,6 +134,7 @@ object ShortsBackground {
         appVisible = false
         hiddenPlayAllowed = backgroundAllowed()
         val context = appContext ?: return
+        DebugLog.log("Nền", "Ẩn app: cho phép=$hiddenPlayAllowed, xem=$isWatchSession, shorts=${ShortsMini.open}, đang phát=$isPlaying, nhạc=${MusicPlayer.playing}, dịch vụ nhạc=${MusicPlaybackService.running}, miễn pin=${BackgroundPlay.isExempt(context)}")
         if (!hiddenPlayAllowed) {
             if (ShortsMini.open) ShortsMini.paused = true
             ShortsPool.pauseAll()

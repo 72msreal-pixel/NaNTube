@@ -1,5 +1,6 @@
 package com.nan.nantube
 
+import com.nan.nantube.data.DebugLog
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import android.app.PendingIntent
@@ -22,10 +23,11 @@ class MusicPlaybackService : MediaSessionService() {
             runCatching {
                 AppInit.ensure(this)
                 MusicPlayer.restore(this, autoplay = true)
-            }
+            }.onFailure { DebugLog.log("Nhạc", "Khôi phục phiên nhạc lỗi", it) }
             player = MusicPlayer.sessionPlayer()
         }
         if (player == null) {
+            DebugLog.log("Nhạc", "Service khởi động nhưng không có player, tự dừng")
             stopSelf()
             return
         }
@@ -54,10 +56,12 @@ class MusicPlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player
+        DebugLog.log("Nhạc", "Vuốt app khỏi đa nhiệm, đang phát=${p?.playWhenReady}")
         if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
     }
 
     override fun onDestroy() {
+        DebugLog.log("Nhạc", "Service nhạc bị huỷ, đang phát=${session?.player?.playWhenReady}")
         running = false
         session?.release()
         session = null

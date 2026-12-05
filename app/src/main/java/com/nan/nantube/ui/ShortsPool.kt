@@ -1,5 +1,6 @@
 package com.nan.nantube.ui
 
+import com.nan.nantube.data.DebugLog
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import android.content.Context
@@ -94,6 +95,7 @@ object ShortsPool {
     }
 
     private fun giveUp(slot: ShortSlot) {
+        DebugLog.log("Shorts", "${slot.video.id} bỏ cuộc, thử lại sau")
         slot.error = tr(TextKey.ThisVideoCannotBePlayed)
         slot.retryJob?.cancel()
         slot.retryJob = scope.launch {
@@ -405,6 +407,7 @@ object ShortsPool {
         val slot = ShortSlot(video, player)
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                DebugLog.log("Shorts", "${slot.video.id} lỗi phát ${error.errorCodeName}, nền=${!ShortsBackground.appVisible}, lần thử=${slot.autoTries}", error)
                 recover(slot, ShortsMedia.isRefused(error))
             }
 
@@ -463,10 +466,14 @@ object ShortsPool {
                 slot.player.prepare()
                 slot.player.playWhenReady = slot.wantPlay
                 val loaded = withTimeoutOrNull(READY_TIMEOUT_MS) { snapshotFlow { slot.ready }.first { it } }
-                if (loaded == null) recover(slot)
+                if (loaded == null) {
+                    DebugLog.log("Shorts", "${slot.video.id} quá thời gian tải")
+                    recover(slot)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                DebugLog.log("Shorts", "${slot.video.id} lỗi lấy luồng", e)
                 giveUp(slot)
             }
         }

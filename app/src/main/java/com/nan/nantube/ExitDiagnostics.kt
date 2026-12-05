@@ -1,5 +1,6 @@
 package com.nan.nantube
 
+import com.nan.nantube.data.DebugLog
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
@@ -27,12 +28,15 @@ object ExitDiagnostics {
                 (info.description?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "") +
                 " · RAM ${info.pss / 1024}MB"
             prefs.edit().putLong("last_ts", info.timestamp).putString("last", text).apply()
+            DebugLog.log("Thoát", "$text · tín hiệu=${info.status} · mức ưu tiên lúc chết=${importance(info.importance)}", at = info.timestamp)
             // Thoát bình thường do người dùng thì không cần báo.
             if (info.reason == ApplicationExitInfo.REASON_USER_REQUESTED || info.reason == ApplicationExitInfo.REASON_EXIT_SELF) return
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         } catch (_: Throwable) {
         }
     }
+
+    private fun importance(level: Int) = mapOf(100 to "FOREGROUND", 125 to "FOREGROUND_SERVICE", 200 to "VISIBLE", 230 to "PERCEPTIBLE", 300 to "SERVICE", 400 to "CACHED")[level] ?: "KHÁC ($level)"
 
     private fun name(reason: Int): String = when (reason) {
         ApplicationExitInfo.REASON_LOW_MEMORY -> "HẾT RAM (LOW_MEMORY)"

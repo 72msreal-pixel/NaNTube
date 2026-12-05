@@ -1,5 +1,6 @@
 package com.nan.nantube.ui
 
+import com.nan.nantube.data.DebugLog
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import android.content.Context
@@ -109,7 +110,8 @@ object MusicPlayer {
         if (MusicPlaybackService.running) return
         try {
             context.startService(Intent(context, MusicPlaybackService::class.java))
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DebugLog.log("Nhạc", "Không khởi động được MusicPlaybackService", e)
         }
     }
 
@@ -173,6 +175,7 @@ object MusicPlayer {
     }
 
     // ---- Lưu / khôi phục phiên phát: để bị hệ điều hành kill (Game Booster, tiết kiệm pin...) vẫn lấy lại được bài đang nghe ----
+    private val PAUSE_REASONS = listOf("", "người dùng", "mất audio focus", "rút tai nghe", "điều khiển ngoài", "hết bài", "bị chặn quá lâu")
     private const val SESSION_PREFS = "nantube_music_session"
     private const val SESSION_MAX_AGE_MS = 6L * 60 * 60 * 1000
     private var saveJob: Job? = null
@@ -222,6 +225,7 @@ object MusicPlayer {
      * chỉ tự phát nếu lúc bị kill nhạc đang chạy và chưa quá 6 giờ. autoplay = false thì chỉ dựng lại thanh nhạc ở trạng thái tạm dừng.
      */
     fun restore(context: Context, autoplay: Boolean): Boolean {
+        DebugLog.log("Nhạc", "Khôi phục phiên: autoplay=$autoplay, đã có hàng chờ=${queue.isNotEmpty()}, đã có player=${player != null}")
         if (queue.isNotEmpty() || player != null) return false
         val prefs = context.applicationContext.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE)
         val savedAt = prefs.getLong("saved_at", 0L)
@@ -251,6 +255,7 @@ object MusicPlayer {
         repeat = runCatching { RepeatKind.valueOf(prefs.getString("repeat", null) ?: "All") }.getOrDefault(RepeatKind.All)
         past.clear()
         ensurePlayer() // tạo player ngay để MusicPlaybackService lấy được session
+        DebugLog.log("Nhạc", "Dựng lại bài ${tracks[at].id}, tự phát=${autoplay && wasPlaying}")
         load(at, resumeMs = prefs.getLong("position", 0L), play = autoplay && wasPlaying)
         return true
     }
@@ -279,6 +284,9 @@ object MusicPlayer {
             p.setWakeMode(C.WAKE_MODE_NETWORK)
             p.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying; saveState() }
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                    DebugLog.log("Nhạc", "playWhenReady=$playWhenReady, lý do=${PAUSE_REASONS.getOrElse(reason) { reason.toString() }}, nền=${!ShortsBackground.appVisible}")
+                }
                 override fun onPlaybackStateChanged(state: Int) {
                     when (state) {
                         Player.STATE_BUFFERING -> loading = true
@@ -316,6 +324,7 @@ object MusicPlayer {
                 throw e
             } catch (e: Exception) {
                 loading = false
+                DebugLog.log("Nhạc", "${track.id} lỗi lấy nguồn", e)
                 error = e.message?.takeIf { it.isNotBlank() } ?: tr(TextKey.ThisSongCannotBePlayed)
             }
         }
@@ -378,6 +387,7 @@ object MusicPlayer {
 
     private fun onFailed(e: PlaybackException) {
         val track = current ?: return
+        DebugLog.log("Nhạc", "${track.id} lỗi phát ${e.errorCodeName}, đã thử lại=$retried", e)
         if (!track.local && !retried && ShortsMedia.isRefused(e.cause)) {
             retried = true
             ShortsPlayback.forget(track.id)
