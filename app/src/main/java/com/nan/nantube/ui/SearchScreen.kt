@@ -113,7 +113,11 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-class SearchUi(private val account: Account?) {
+/**
+ * Trạng thái tìm kiếm chỉ sống trong bộ nhớ (cache tạm) của tiến trình, mỗi tài khoản một bản riêng.
+ * Xóa thẻ đa nhiệm => mất hết, mở lại chỉ còn thanh tìm kiếm + danh sách từ khóa.
+ */
+class SearchUi {
     var field by mutableStateOf(TextFieldValue(""))
     var submitted by mutableStateOf<String?>(null)
         private set
@@ -124,8 +128,8 @@ class SearchUi(private val account: Account?) {
     var voiceOpen by mutableStateOf(false)
     var voiceResult by mutableStateOf<String?>(null)
 
+    /** Các lần tìm trước đó (từ khóa, bộ lọc), chỉ giữ trong bộ nhớ. */
     private val trail = mutableStateListOf<Pair<String, Int>>()
-    val canGoBack get() = trail.isNotEmpty()
 
     val feed = PagedFeed<SearchResult>(
         first = { account, arg ->
@@ -144,30 +148,35 @@ class SearchUi(private val account: Account?) {
         }
     )
 
-    init {
-        (NanStorage.readJson(STATE, account) as? JSONObject)?.let { json ->
-            val arr = json.optJSONArray("trail")
-            for (i in 0 until (arr?.length() ?: 0)) arr?.optJSONObject(i)?.let { trail += it.optString("q") to it.optInt("f") }
-            json.optString("q").ifBlank { null }?.let { show(it, json.optInt("f"), remember = false) }
-        }
-    }
-
     private fun Paged<SearchResult>.keeping(filter: SearchFilter) = Paged(items.filter(filter.keep), token)
 
     fun search(query: String) {
         val now = submitted
-        if (now != null && now != query) trail += now to filter
+        if (now != null && now != query) {
+            trail += now to filter
+            if (trail.size > MAX_TRAIL) trail.removeAt(0)
+        }
         show(query, if (now == query) filter else 0)
+    }
+
+    /** Quay về lần tìm trước đó; trả về false nếu không còn. */
+    fun back(): Boolean {
+        val (query, index) = trail.removeLastOrNull() ?: return false
+        show(query, index)
+        return true
     }
 
     fun select(index: Int) {
         show(submitted ?: return, index)
     }
 
-    fun back(): Boolean {
-        val (query, index) = trail.removeLastOrNull() ?: return false
-        show(query, index)
-        return true
+    /** Quay về thanh tìm kiếm mới (trống) với danh sách từ khóa. */
+    fun reset() {
+        trail.clear()
+        submitted = null
+        filter = 0
+        field = TextFieldValue("")
+        editing = true
     }
 
     fun startNew() {
@@ -175,24 +184,23 @@ class SearchUi(private val account: Account?) {
         editing = true
     }
 
-    private fun show(query: String, index: Int, remember: Boolean = true) {
+    private fun show(query: String, index: Int) {
         submitted = query
         filter = index
         field = TextFieldValue(query, TextRange(query.length))
         editing = false
-        if (remember) save()
     }
 
-    private fun save() {
-        if (PrivacyPrefs.incognito) return
-        val json = JSONObject().put("q", submitted).put("f", filter)
-            .put("trail", JSONArray(trail.takeLast(MAX_TRAIL).map { JSONObject().put("q", it.first).put("f", it.second) }))
-        Thread { runCatching { NanStorage.writeJson(STATE, account, json) } }.start()
-    }
+    companion object {
+        private const val MAX_TRAIL = 20
+        private val cache = HashMap<String?, SearchUi>()
 
-    private companion object {
-        const val STATE = "search_state"
-        const val MAX_TRAIL = 20
+        @Synchronized
+        fun of(account: Account?): SearchUi = cache.getOrPut(account?.id) {
+            // Bản cũ từng lưu trạng thái tìm kiếm ra đĩa: xóa đi để mở lại app luôn là thanh tìm kiếm trống
+            runCatching { NanStorage.delete("search_state", account) }
+            SearchUi()
+        }
     }
 }
 
@@ -309,11 +317,15 @@ fun SearchScreen(ui: SearchUi, account: Account?, onBack: () -> Unit, onSaveToPl
                 ui.editing = false
                 focus.clearFocus()
             }
-            !ui.back() -> onBack()
+            ui.submitted != null -> {
+                if (!ui.back()) ui.reset()
+                focus.clearFocus()
+            }
+            else -> onBack()
         }
     }
 
-    BackHandler(enabled = ui.submitted != null && (ui.editing || ui.canGoBack), onBack = ::back)
+    BackHandler(enabled = ui.submitted != null, onBack = ::back)
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {

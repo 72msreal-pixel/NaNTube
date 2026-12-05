@@ -13,6 +13,7 @@ data class PollResult(val percent: String?, val ratio: Float?)
 data class PollChoice(
     val text: String,
     val action: String?,
+    val deselectAction: String? = null,
     val result: PollResult?,
     val ifSelected: PollResult?,
     val ifNotSelected: PollResult?
@@ -25,6 +26,11 @@ data class PollInfo(val choices: List<PollChoice>, val votes: String?, val selec
         selected = index,
         choices = choices.mapIndexed { i, c -> c.copy(result = (if (i == index) c.ifSelected else c.ifNotSelected) ?: c.result) }
     )
+
+    /** Hủy chọn: chỉ khả dụng khi lựa chọn đang chọn có hành động hủy từ YouTube. */
+    fun canDeselect(index: Int) = selected == index && choices.getOrNull(index)?.deselectAction != null
+
+    fun deselect() = copy(selected = null)
 }
 
 class PostItem(
@@ -173,6 +179,7 @@ object PostsRepository {
             PollChoice(
                 text = ytText(c.opt("text")).orEmpty(),
                 action = findKey(c.opt("selectServiceEndpoint"), "performCommentActionEndpoint")?.optString("action")?.ifBlank { null },
+                deselectAction = findKey(c.opt("deselectServiceEndpoint"), "performCommentActionEndpoint")?.optString("action")?.ifBlank { null },
                 result = pollResult(c, ""),
                 ifSelected = pollResult(c, "IfSelected"),
                 ifNotSelected = pollResult(c, "IfNotSelected")
@@ -377,6 +384,14 @@ object PostsRepository {
     suspend fun votePoll(account: Account, post: PostItem, current: PollInfo, index: Int): PollInfo? {
         val action = current.choices[index].action
             ?: poll(post, account)?.choices?.getOrNull(index)?.action
+            ?: throw IllegalStateException(tr(TextKey.YoutubeHasNotYetGrantedThisAction))
+        CommentsRepository.performPostAction(account, action)
+        return poll(post, account)
+    }
+
+    suspend fun unvotePoll(account: Account, post: PostItem, current: PollInfo, index: Int): PollInfo? {
+        val action = current.choices.getOrNull(index)?.deselectAction
+            ?: poll(post, account)?.choices?.getOrNull(index)?.deselectAction
             ?: throw IllegalStateException(tr(TextKey.YoutubeHasNotYetGrantedThisAction))
         CommentsRepository.performPostAction(account, action)
         return poll(post, account)

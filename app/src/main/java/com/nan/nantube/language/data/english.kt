@@ -638,10 +638,10 @@ internal fun english() = arrayOf(
     "Show less",
     "Show more",
     "This video cannot be played.",
-    "Keep data after uninstalling",
-    "NaNTube stores downloaded videos and saved comments (separately for each account) in the NaNTube folder on your device.",
-    "Your data will remain after you uninstall and reinstall the app. On the next screen, enable “Allow management of all files” for NaNTube.",
-    "Grant permissions",
+    "Keep your data?",
+    "Allow file access so downloads and saved comments stay if you uninstall.",
+    "",
+    "Allow",
     "Later",
     "Please respect other users when commenting and follow YouTube's Community Guidelines.",
     "Introducing the comments section",
@@ -871,5 +871,11 @@ internal fun english() = arrayOf(
     "Joined {0}",
     "{0} years ago",
     "{0} months ago",
-    "{0} days ago"
+    "{0} days ago",
+    "New version",
+    "Update",
+    "Install",
+    "Downloading {0}%",
+    "Something went wrong, try again",
+    "Allow installs, then come back"
 )
