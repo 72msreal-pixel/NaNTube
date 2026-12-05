@@ -1195,12 +1195,12 @@ private fun ShortPage(
 
 private fun hashtagged(text: String, tagColor: Color) = buildAnnotatedString {
     var last = 0
-    Regex("(https?://[\\x21-\\x7E]+|www\\.[\\x21-\\x7E]+)|(#[^\\s#]+)").findAll(text).forEach { m ->
+    Regex("(https?://[\\x21-\\x7E]+|www\\.[\\x21-\\x7E]+|" + LinkPatterns.bare("[\\x21-\\x7E]") + ")|(#[^\\s#]+)").findAll(text).forEach { m ->
         append(text.substring(last, m.range.first))
         val link = m.groups[1]?.value
         if (link != null) {
             val url = link.trimEnd('.', ',', ')', '!', '?', ';', ':', '"', '\'')
-            val href = if (url.startsWith("www.", ignoreCase = true)) "https://$url" else url
+            val href = LinkPatterns.href(url)
             withLink(LinkAnnotation.Url(href, TextLinkStyles(SpanStyle(color = tagColor)))) { append(url) }
             append(link.substring(url.length))
         } else {

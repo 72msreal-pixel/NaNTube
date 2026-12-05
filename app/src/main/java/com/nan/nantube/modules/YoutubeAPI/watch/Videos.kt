@@ -517,8 +517,62 @@ object VideoRepository {
     }
 
     suspend fun chipPage(account: Account?, query: String, params: String?, music: Boolean): Paged<VideoItem> {
-        val page = searchPage(query, params, account)
-        return Paged(page.items.toVideos(music), page.token?.let { (if (music) "sm:" else "s:") + it })
+        if (!music) {
+            val page = searchPage(query, params, account)
+            return Paged(page.items.toVideos(false), page.token?.let { "s:$it" })
+        }
+        // Chip Âm nhạc, lần lượt: tìm kiếm thường -> tìm qua web (kèm acc nếu cần) -> YouTube Music -> không có video.
+        val direct = try {
+            searchPage(query, params, account).let { page ->
+                Paged(page.items.toVideos(true), page.token?.let { "sm:$it" })
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: AuthRejected) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        if (direct != null && direct.items.isNotEmpty()) return direct
+
+        val viaWeb = musicViaWeb(query, params, account)
+        if (viaWeb.isNotEmpty()) return Paged(viaWeb, null)
+
+        val viaMusic = try {
+            MusicRepository.search(query, account)
+                .flatMap { it.items }
+                .mapNotNull { it.asVideo()?.copy(music = true) }
+                .distinctBy { it.id }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        return Paged(viaMusic, null)
+    }
+
+    // Gọi search bằng client web: acc code dùng web + bearer, acc web dùng cookie, cuối cùng thử ẩn danh.
+    private suspend fun musicViaWeb(query: String, params: String?, account: Account?): List<VideoItem> {
+        val body = { JSONObject().put("query", query).put("params", params ?: SEARCH_ANY) }
+        val tries = ArrayList<Account?>()
+        if (account != null) {
+            tries.add(account)
+            LiveChatRepo.webTwin(account)?.let { tries.add(it) }
+        }
+        tries.add(null)
+        for (acc in tries) {
+            try {
+                val json = InnerTube.call("search", body(), acc, asWeb = true)
+                val videos = parseResults(json).toVideos(true)
+                if (videos.isNotEmpty()) return videos
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: AuthRejected) {
+                if (acc == null) throw e
+            } catch (_: Exception) {
+            }
+        }
+        return emptyList()
     }
 
     suspend fun homeMore(account: Account?, token: String): Paged<VideoItem> {
