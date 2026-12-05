@@ -19,7 +19,9 @@ import com.nan.nantube.data.CommentItem
 import com.nan.nantube.data.CommentsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val HeartRed = Color(0xFFFF2D3B)
 
@@ -41,10 +43,13 @@ fun CoroutineScope.heartComment(node: CommentNode, account: Account, videoId: St
     show(if (was == null) account.photo.orEmpty() else null)
     launch {
         try {
-            CommentsRepository.heart(account, videoId, target, node.rootId, hearted = was != null)
+            // Yêu cầu đã gửi đi thì phải chạy đến cùng: đóng khung chat làm huỷ coroutine này từng khiến
+            // app hoàn tác tim trên màn hình trong khi YouTube đã ghi nhận => mở lại chat là mất tim.
+            withContext(NonCancellable) {
+                CommentsRepository.heart(account, videoId, target, node.rootId, hearted = was != null)
+            }
         } catch (e: CancellationException) {
-            show(was)
-            throw e
+            // Yêu cầu đã hoàn tất thành công ở trên; chỉ phần chờ kết quả bị huỷ => giữ nguyên trạng thái mới.
         } catch (e: Exception) {
             show(was)
             onError(e)

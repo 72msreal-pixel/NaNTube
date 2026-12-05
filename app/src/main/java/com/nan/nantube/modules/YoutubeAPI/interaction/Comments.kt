@@ -122,18 +122,28 @@ object CommentsRepository {
             tryRead(body, account, tv = true)?.takeIf { it.signed }?.let { read ->
                 val page = try { start(read) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                 if (page != null && page.items.isNotEmpty()) {
-                    webStates.keys.removeAll { it.startsWith("$videoId#") }
-                    activeSort[videoId] = 0
-                    page.sorts.forEachIndexed { i, sort ->
-                        if (sortIndexByToken.size > 300) sortIndexByToken.clear()
-                        sortIndexByToken[sort.token] = i
-                    }
+                    resetHeartCrawl(videoId, page)
                     return enrichHearts(page, videoId, null)
                 }
             }
         }
-        return start(next(body, account, tv = false))
+        val page = start(next(body, account, tv = false))
             ?: throw IllegalStateException(tr(TextKey.ThisVideoHasCommentsTurnedOffOr))
+        // Tài khoản web (đặc biệt là chủ video) cũng có thể nhận về bình luận không kèm trạng thái tim => bù bằng bản công khai.
+        if (account != null && page.items.any { it.canHeart }) {
+            resetHeartCrawl(videoId, page)
+            return enrichHearts(page, videoId, null)
+        }
+        return page
+    }
+
+    private fun resetHeartCrawl(videoId: String, page: CommentPage) {
+        webStates.keys.removeAll { it.startsWith("$videoId#") }
+        activeSort[videoId] = 0
+        page.sorts.forEachIndexed { i, sort ->
+            if (sortIndexByToken.size > 300) sortIndexByToken.clear()
+            sortIndexByToken[sort.token] = i
+        }
     }
 
     suspend fun focused(videoId: String, commentId: String, account: Account?): FocusedComments? {
@@ -309,8 +319,9 @@ object CommentsRepository {
                 return viaBrowse
             }
         }
-        if (tv && videoId != null && rootId == null) sortIndexByToken[token]?.let { activeSort[videoId] = it }
-        return if (tv && videoId != null) enrichHearts(page, videoId, rootId) else page
+        val wantHearts = videoId != null && (tv || (account != null && page.items.any { it.canHeart }))
+        if (wantHearts && rootId == null) sortIndexByToken[token]?.let { activeSort[videoId!!] = it }
+        return if (wantHearts) enrichHearts(page, videoId!!, rootId) else page
     }
 
     private suspend fun browseMore(token: String, account: Account?): CommentPage {
@@ -672,6 +683,16 @@ object CommentsRepository {
         }
         val controls = manage(surfaces, read.signed)
         val body = ytRichText(props.optJSONObject("content"))
+        val heartAct = if (read.signed) heartAction(surfaces, HEART_KEYS) else null
+        val unheartAct = if (read.signed) heartAction(surfaces, UNHEART_KEYS) else null
+        val heartState = state.field("heartState")
+        val thumb = toolbar.field("creatorThumbnailUrl")
+        val tooltip = toolbar.field("heartActiveTooltip")
+        // Có entity trạng thái => tin nó. Không có (chủ video / phản hồi rút gọn) và người xem không thể tự thả tim
+        // => dựa vào tooltip "❤ bởi ..." + ảnh kênh, vì YouTube chỉ gửi tooltip này cho bình luận đã được thả tim.
+        val isHearted = if (heartState != null) isHeartedState(heartState)
+            else thumb != null && tooltip != null && heartAct == null && unheartAct == null
+        val heartedBy = thumb.takeIf { isHearted } ?: surfaces.firstNotNullOfOrNull { heartFromRenderer(it) }
         return CommentItem(
             id = id,
             author = author.field("displayName") ?: tr(TextKey.User),
@@ -683,9 +704,8 @@ object CommentsRepository {
             likesLiked = toolbar.field("likeCountLiked"),
             liked = state.field("likeState") == "TOOLBAR_LIKE_STATE_LIKED",
             disliked = state.field("likeState") == "TOOLBAR_LIKE_STATE_DISLIKED",
-            heartedBy = toolbar.field("creatorThumbnailUrl").takeIf { state.field("heartState") == "TOOLBAR_HEART_STATE_HEARTED" }
-                ?: surfaces.firstNotNullOfOrNull { heartFromRenderer(it) },
-            hearted = state.field("heartState") == "TOOLBAR_HEART_STATE_HEARTED",
+            heartedBy = heartedBy,
+            hearted = isHearted || heartedBy != null,
             pinned = ytText(vm?.opt("pinnedText")),
             creator = author?.optBoolean("isCreator") == true,
             tick = when {
@@ -704,14 +724,17 @@ object CommentsRepository {
             unlikeAction = action("unlikeCommand"),
             dislikeAction = action("dislikeCommand"),
             undislikeAction = action("undislikeCommand"),
-            heartAction = if (read.signed) heartAction(surfaces, HEART_KEYS) else null,
-            unheartAction = if (read.signed) heartAction(surfaces, UNHEART_KEYS) else null,
+            heartAction = heartAct,
+            unheartAction = unheartAct,
             editCommand = controls.edit,
             deleteAction = controls.delete,
             own = read.signed && (controls.edit != null || author?.optBoolean("isCurrentUser") == true),
             fromTv = read.tv
         )
     }
+
+    /** "TOOLBAR_HEART_STATE_HEARTED" là đã thả tim; "..._UNHEARTED" thì không (chuỗi con "HEARTED" có trong cả hai). */
+    private fun isHeartedState(state: String) = state.endsWith("HEARTED", true) && !state.contains("UNHEART", true)
 
     private val HEART_KEYS = listOf("heartCommand", "heartedEndpoint", "heartEndpoint")
     private val UNHEART_KEYS = listOf("unheartCommand", "unheartedEndpoint", "unheartEndpoint")
@@ -722,7 +745,10 @@ object CommentsRepository {
 
     private fun heartFromRenderer(r: JSONObject): String? {
         val heart = findKey(r.optJSONObject("actionButtons") ?: r, "creatorHeartRenderer") ?: return null
-        val hearted = if (heart.has("isHearted")) heart.optBoolean("isHearted") else true
+        // Người xem thường: renderer chỉ xuất hiện khi đã có tim nên thiếu isHearted nghĩa là đã tim.
+        // Chủ video: renderer có mặt ở MỌI bình luận (kèm lệnh thả tim) nên thiếu isHearted nghĩa là chưa tim.
+        val canToggle = heart.optBoolean("isEnabled") || heart.has("heartedEndpoint") || heart.has("unheartedEndpoint")
+        val hearted = if (heart.has("isHearted")) heart.optBoolean("isHearted") else !canToggle
         if (!hearted) return null
         val thumbs = heart.dig("creatorThumbnail", "thumbnails") as? JSONArray ?: return null
         if (thumbs.length() == 0) return null
@@ -746,6 +772,7 @@ object CommentsRepository {
         val detailToken = continuationToken(r.optJSONObject("detailViewEndpoint"))
         val controls = manage(listOf(r), read.signed)
         val body = ytRichText(r.opt("contentText"))
+        val heartedBy = heartFromRenderer(r)
         val voteStatus = r.field("voteStatus")
         val disliked = voteStatus in setOf("DISLIKE", "DISLIKED") || r.optBoolean("isDisliked") ||
             buttons.dig("dislikeButton", "toggleButtonRenderer", "isToggled") == true
@@ -762,8 +789,8 @@ object CommentsRepository {
             likesLiked = null,
             liked = liked,
             disliked = disliked,
-            heartedBy = heartFromRenderer(r),
-            hearted = findKey(r, "creatorHeartRenderer")?.optBoolean("isHearted") == true,
+            heartedBy = heartedBy,
+            hearted = heartedBy != null || findKey(r, "creatorHeartRenderer")?.optBoolean("isHearted") == true,
             pinned = ytText(r.dig("pinnedCommentBadge", "pinnedCommentBadgeRenderer", "label")),
             creator = r.optBoolean("authorIsChannelOwner") || r.optBoolean("isCreator"),
             tick = (r.dig("authorCommentBadge", "authorCommentBadgeRenderer", "icon", "iconType") as? String).let {
