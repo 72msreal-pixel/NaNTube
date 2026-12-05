@@ -639,7 +639,7 @@ internal fun vietnamese() = arrayOf(
     "Xem thêm",
     "Không phát được video này.",
     "Giữ lại dữ liệu?",
-    "Cho phép truy cập tệp để video đã tải và bình luận đã lưu không mất khi gỡ app.",
+    "Cho phép truy cập tệp để lưu lại dữ liệu người dùng giúp không mất khi gỡ app.",
     "",
     "Cho phép",
     "Để sau",

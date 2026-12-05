@@ -639,7 +639,7 @@ internal fun english() = arrayOf(
     "Show more",
     "This video cannot be played.",
     "Keep your data?",
-    "Allow file access so downloads and saved comments stay if you uninstall.",
+    "Allow file access to preserve user data if you uninstall the app.",
     "",
     "Allow",
     "Later",
