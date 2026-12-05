@@ -3,6 +3,8 @@ package com.nan.nantube.data
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import org.json.JSONArray
 import org.json.JSONObject
@@ -269,22 +271,22 @@ object VideoRepository {
         return parse(InnerTube.call("browse", JSONObject().put("browseId", "FEhistory"), account))
     }
 
-    suspend fun historyPage(account: Account?, query: String? = null): VideoPage {
-        if (account == null) return VideoPage(emptyList(), null)
+    suspend fun historyPage(account: Account?, query: String? = null): VideoPage = withContext(Dispatchers.Default) {
+        if (account == null) return@withContext VideoPage(emptyList(), null)
         ShortDetector.account = account
         val body = JSONObject().put("browseId", "FEhistory")
         if (!query.isNullOrBlank()) body.put("query", query)
-        return parsePage(InnerTube.call("browse", body, account), withChips = query.isNullOrBlank(), history = true).resolved()
+        parsePage(InnerTube.call("browse", body, account), withChips = query.isNullOrBlank(), history = true).resolved()
     }
 
-    suspend fun continuePage(account: Account?, token: String, history: Boolean = false): VideoPage {
+    suspend fun continuePage(account: Account?, token: String, history: Boolean = false): VideoPage = withContext(Dispatchers.Default) {
         if (account != null) ShortDetector.account = account
         val page = parsePage(InnerTube.call("browse", JSONObject().put("continuation", token), account), withChips = false, history = history)
-        return (if (token in uploadsTokens) tagUploads(page, uploadsTags) else page).resolved()
+        (if (token in uploadsTokens) tagUploads(page, uploadsTags) else page).resolved()
     }
 
-    suspend fun playlistPage(account: Account?, playlistId: String, guestOk: Boolean = false): VideoPage {
-        if (account == null && !guestOk) return VideoPage(emptyList(), null)
+    suspend fun playlistPage(account: Account?, playlistId: String, guestOk: Boolean = false): VideoPage = withContext(Dispatchers.Default) {
+        if (account == null && !guestOk) return@withContext VideoPage(emptyList(), null)
         if (account != null) ShortDetector.account = account
         val page = try {
             val json = InnerTube.call("browse", JSONObject().put("browseId", "VL$playlistId"), account)
@@ -296,9 +298,9 @@ object VideoRepository {
         } catch (e: Exception) {
             if (guestOk) null else throw e
         }
-        if (page != null && page.items.isNotEmpty()) return page.resolved()
-        if (guestOk) mixPage(playlistId)?.let { return it.resolved() }
-        return (page ?: VideoPage(emptyList(), null)).resolved()
+        if (page != null && page.items.isNotEmpty()) return@withContext page.resolved()
+        if (guestOk) mixPage(playlistId)?.let { return@withContext it.resolved() }
+        (page ?: VideoPage(emptyList(), null)).resolved()
     }
 
     private suspend fun mixPage(playlistId: String): VideoPage? {
@@ -415,14 +417,14 @@ object VideoRepository {
         return page
     }
 
-    suspend fun uploadsPage(account: Account?): VideoPage {
-        val handle = account?.handle ?: return VideoPage(emptyList(), null)
-        val channel = InnerTube.channelId(handle, account)?.takeIf { it.startsWith("UC") } ?: return VideoPage(emptyList(), null)
+    suspend fun uploadsPage(account: Account?): VideoPage = withContext(Dispatchers.Default) {
+        val handle = account?.handle ?: return@withContext VideoPage(emptyList(), null)
+        val channel = InnerTube.channelId(handle, account)?.takeIf { it.startsWith("UC") } ?: return@withContext VideoPage(emptyList(), null)
         ShortDetector.account = account
         val tags = channelShortTags(account, channel)
         uploadsTags = tags
         val json = InnerTube.call("browse", JSONObject().put("browseId", "VLUU" + channel.substring(2)), account)
-        return tagUploads(parsePage(json, withChips = false, withCount = true), tags).resolved()
+        tagUploads(parsePage(json, withChips = false, withCount = true), tags).resolved()
     }
 
     suspend fun homePage(account: Account?): Paged<VideoItem> {

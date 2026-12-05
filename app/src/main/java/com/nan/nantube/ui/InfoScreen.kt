@@ -178,12 +178,14 @@ fun InfoScreen(
             list.id to (file?.let { android.net.Uri.fromFile(it).toString() } ?: list.cover)
         }
     }
-    val music = covers.music + local.filter { list -> list.videos.any { it.isMusic } }.map { it.id }
-    val rows = (local.map { list ->
-        LibraryItem(list.id, list.title, tr(TextKey.Private), BookmarkOutline, listOf(Color(0xFF39485E), Color(0xFF151C28)))
-    } + libraryItems)
-        .filter { filter?.keeps?.invoke(it.key, music) ?: true }
-        .let { list -> sort.order?.let { list.sortedWith(it) } ?: list }
+    val rows = remember(local, covers.music, filter, sort, LanguagePrefs.tag) {
+        val music = covers.music + local.filter { list -> list.videos.any { it.isMusic } }.map { it.id }
+        (local.map { list ->
+            LibraryItem(list.id, list.title, tr(TextKey.Private), BookmarkOutline, listOf(Color(0xFF39485E), Color(0xFF151C28)))
+        } + libraryItems)
+            .filter { filter?.keeps?.invoke(it.key, music) ?: true }
+            .let { list -> sort.order?.let { list.sortedWith(it) } ?: list }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {

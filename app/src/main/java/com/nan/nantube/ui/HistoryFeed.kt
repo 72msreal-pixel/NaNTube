@@ -17,6 +17,7 @@ import com.nan.nantube.data.Paged
 import com.nan.nantube.data.VideoItem
 import com.nan.nantube.data.VideoPage
 import com.nan.nantube.data.VideoRepository
+import android.os.SystemClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -30,6 +31,8 @@ private const val MAX_EMPTY_PAGES = 10
 const val MORE_RETRY_MS = 3_000L
 
 private const val CACHE_ITEMS = 20
+
+private const val RELOAD_MS = 30_000L
 
 class HistoryFeed(
     private val forHistory: Boolean = false,
@@ -206,6 +209,7 @@ class LibraryCovers {
     var music by mutableStateOf<Set<String>>(emptySet())
         private set
     private var key: String? = null
+    private var loadedAt = 0L
 
     fun seed(account: Account?) {
         if (account == null || key != null) return
@@ -221,8 +225,10 @@ class LibraryCovers {
             covers = emptyMap()
             music = emptySet()
             key = k
+            loadedAt = 0L
         }
-        if (account == null) return
+        if (account == null || SystemClock.elapsedRealtime() - loadedAt < RELOAD_MS) return
+        loadedAt = SystemClock.elapsedRealtime()
         coroutineScope {
             REMOTE.forEach { list -> launch { fetch(list, account) } }
         }
