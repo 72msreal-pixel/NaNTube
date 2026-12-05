@@ -871,5 +871,11 @@ internal fun vietnamese() = arrayOf(
     "Đã tham gia {0}",
     "{0} năm trước",
     "{0} tháng trước",
-    "{0} ngày trước"
+    "{0} ngày trước",
+    "Có bản cập nhật mới",
+    "Cập nhật ngay",
+    "Cài đặt",
+    "Đang tải {0}%",
+    "Không cập nhật được, vui lòng thử lại",
+    "Hãy cho phép NaNTube cài đặt ứng dụng rồi quay lại"
 )

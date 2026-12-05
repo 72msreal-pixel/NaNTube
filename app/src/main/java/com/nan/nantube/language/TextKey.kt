@@ -871,5 +871,11 @@ internal enum class TextKey {
     JoinedRelative,
     YearsAgo,
     MonthsAgo,
-    DaysAgo
+    DaysAgo,
+    UpdateAvailable,
+    UpdateNow,
+    UpdateInstall,
+    UpdateDownloading,
+    UpdateFailed,
+    UpdateAllowInstall
 }

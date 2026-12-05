@@ -155,13 +155,16 @@ internal fun PostCard(state: PostState, account: Account?, onComments: (PostItem
             Toast.makeText(context, tr(TextKey.LogIn), Toast.LENGTH_SHORT).show()
             return
         }
-        if (account.postsLocked || state.pollBusy || current.selected == index) return
-        if (current.selected != null && current.choices[index].action == null) return
+        if (account.postsLocked || state.pollBusy) return
+        val unvote = current.selected == index
+        if (unvote && !current.canDeselect(index)) return
+        if (!unvote && current.selected != null && current.choices[index].action == null) return
         state.pollBusy = true
-        state.poll = current.select(index)
+        state.poll = if (unvote) current.deselect() else current.select(index)
         scope.launch {
             try {
-                PostsRepository.votePoll(account, post, current, index)?.takeIf { it.selected != null }?.let { state.poll = it }
+                if (unvote) PostsRepository.unvotePoll(account, post, current, index)?.takeIf { it.selected == null }?.let { state.poll = it }
+                else PostsRepository.votePoll(account, post, current, index)?.takeIf { it.selected != null }?.let { state.poll = it }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -283,7 +286,7 @@ internal fun PostCard(state: PostState, account: Account?, onComments: (PostItem
         state.poll?.let { poll ->
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 poll.choices.forEachIndexed { index, choice ->
-                    PollOption(choice, poll.showResults, index == poll.selected, poll.selected == null || choice.action != null) { pick(index) }
+                    PollOption(choice, poll.showResults, index == poll.selected, poll.selected == null || choice.action != null || poll.canDeselect(index)) { pick(index) }
                 }
                 poll.votes?.let { Text(it, fontSize = 13.sp, color = NanColors.TextSecondary) }
             }

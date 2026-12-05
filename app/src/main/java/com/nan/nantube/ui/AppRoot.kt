@@ -129,7 +129,7 @@ fun AppRoot() {
     val homePosts = remember(feedKey) { HomePostsFeed() }
     val shorts = remember(feedKey) { shortsFeed() }
     val shortsTab = remember { ShortsTabState() }
-    val searchUi = remember(account?.id) { SearchUi(account) }
+    val searchUi = remember(account?.id) { SearchUi.of(account) }
     val searchingFromPlaylist = tab == Tab.Search && playlistSearchReturn != null
     val openPlaylistSearch = {
         playlistSearchReturn = tab

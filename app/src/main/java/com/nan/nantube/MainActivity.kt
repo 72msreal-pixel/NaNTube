@@ -128,6 +128,7 @@ class MainActivity : ComponentActivity() {
                         AppRoot()
                         StorageAccessPrompt(accessTick, onGrant = ::requestStorageAccess)
                         if (showSplash) SplashIntro(onFinished = { showSplash = false })
+                        else if (!PipState.inPip) com.nan.nantube.ui.UpdatePrompt()
                     }
                 }
             }

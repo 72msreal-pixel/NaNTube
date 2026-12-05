@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.ImageBitmap
@@ -47,12 +48,14 @@ private const val SCALE_SHRINK = 0.80f
 
 private const val BAR_HALF_START = 103f
 private const val BAR_HALF_END = 185f
-private const val BAR_THICK = 8f
+private const val BAR_THICK = 6f
 private const val TRI_W = 26f
-private const val TRI_H = 27f
-private const val TIP_FADE = 24f
+private const val TRI_H = 30f
+private const val TRI_GAP = 16f
+private const val TIP_START = 0.72f
 
 private val ProgressRed = Color(0xFFFF0033)
+private val ProgressPink = Color(0xFFFF2791)
 
 private const val HOLD_MS = 600
 private const val PULSE_MS = 110
@@ -60,7 +63,10 @@ private const val PULSE_HOLD_MS = 110
 private const val MORPH_MS = 100
 private const val BAR_MS = 330
 private const val PROGRESS_MS = 1100
-private const val EXIT_MS = 220
+private const val BOUNCE_MS = 160
+private const val BOUNCE_OUT = -0.08f
+private const val COLLAPSE_MS = 400
+private const val EXIT_MS = 180
 
 private const val PROGRESS_HOLD = 0.80f
 private const val PROGRESS_CREEP = 0.95f
@@ -80,6 +86,7 @@ fun SplashIntro(onFinished: () -> Unit) {
     val morph = remember { Animatable(0f) }
     val bar = remember { Animatable(0f) }
     val progress = remember { Animatable(0f) }
+    val collapse = remember { Animatable(0f) }
     val exit = remember { Animatable(1f) }
 
     LaunchedEffect(Unit) {
@@ -100,7 +107,13 @@ fun SplashIntro(onFinished: () -> Unit) {
         }
         delay(SETTLE_MS.toLong())
         progress.animateTo(1f, tween(FINISH_MS, easing = FastOutSlowInEasing))
-        exit.animateTo(0f, tween(EXIT_MS, easing = LinearEasing))
+        // Nảy: thanh bung nhẹ ra hai đầu rồi mới thu vào
+        collapse.animateTo(BOUNCE_OUT, tween(BOUNCE_MS, easing = FastOutSlowInEasing))
+        // Intro bắt đầu ẩn khi nút play gần tới tâm, tới tâm là ẩn xong
+        coroutineScope {
+            launch { collapse.animateTo(1f, tween(COLLAPSE_MS, easing = FastOutSlowInEasing)) }
+            exit.animateTo(0f, tween(EXIT_MS, delayMillis = COLLAPSE_MS - EXIT_MS, easing = LinearEasing))
+        }
         onFinished()
     }
 
@@ -138,11 +151,13 @@ fun SplashIntro(onFinished: () -> Unit) {
 
             if (m > 0f) {
                 val half = (BAR_HALF_START + (BAR_HALF_END - BAR_HALF_START) * bar.value) * u
-                val left = cx - half
-                val right = cx + half
                 val triW = TRI_W * u
                 val triH = TRI_H * u
                 val thick = BAR_THICK * u
+                // Load xong: hai đầu thanh thu vào trong, nút play trượt theo ra giữa màn hình
+                val c = collapse.value
+                val left = lerp(cx - half, cx - triW / 2f, c)
+                val right = lerp(cx + half, cx, c)
 
                 val tri = Path().apply {
                     moveTo(left, cy - triH / 2f)
@@ -152,9 +167,11 @@ fun SplashIntro(onFinished: () -> Unit) {
                 }
                 drawPath(tri, logoTint.copy(alpha = m), style = Fill)
 
-                val barX = left + triW
-                val barLen = right - barX
-                drawRoundRect(
+                // Khe hở mở dần cùng lúc thanh dãn ra
+                val gap = TRI_GAP * u * bar.value * (1f - c * 4f).coerceIn(0f, 1f)
+                val barX = left + triW + gap
+                val barLen = (right - barX).coerceAtLeast(0f)
+                if (barLen > 0.5f) drawRoundRect(
                     color = barGray.copy(alpha = m),
                     topLeft = Offset(barX, cy - thick / 2f),
                     size = Size(barLen, thick),
@@ -163,12 +180,11 @@ fun SplashIntro(onFinished: () -> Unit) {
 
                 val redLen = barLen * progress.value
                 if (redLen > 0.5f) {
-                    val fade = (TIP_FADE * u / redLen).coerceIn(0f, 1f)
                     drawRoundRect(
                         brush = Brush.horizontalGradient(
                             0f to ProgressRed,
-                            (1f - fade) to ProgressRed,
-                            1f to barGray,
+                            TIP_START to ProgressRed,
+                            1f to ProgressPink,
                             startX = barX,
                             endX = barX + redLen
                         ),

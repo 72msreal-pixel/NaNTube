@@ -871,5 +871,11 @@ internal fun english() = arrayOf(
     "Joined {0}",
     "{0} years ago",
     "{0} months ago",
-    "{0} days ago"
+    "{0} days ago",
+    "Update available",
+    "Update now",
+    "Install",
+    "Downloading {0}%",
+    "Update failed, please try again",
+    "Allow NaNTube to install apps, then come back"
 )

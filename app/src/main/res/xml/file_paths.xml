@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="lens" path="lens/" />
     <cache-path name="playlist_covers" path="playlist-covers/" />
+    <cache-path name="updates" path="updates/" />
 </paths>
