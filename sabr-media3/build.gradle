@@ -1,0 +1,72 @@
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.FileSystemOperations
+import javax.inject.Inject
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace = 'com.newtube.sabr'
+    compileSdk = 37
+    defaultConfig { minSdk = 24 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { disable 'UnsafeOptInUsageError' }
+}
+
+dependencies {
+    implementation 'androidx.annotation:annotation:1.10.0'
+    api 'androidx.media3:media3-exoplayer:1.10.1'
+    implementation 'com.google.protobuf:protobuf-javalite:3.22.3'
+}
+
+configurations { sabrProtoc }
+def protocOs = System.getProperty('os.name').toLowerCase().contains('windows') ? 'windows-x86_64'
+        : System.getProperty('os.name').toLowerCase().contains('mac') ? 'osx-' + (System.getProperty('os.arch') == 'aarch64' ? 'aarch_64' : 'x86_64')
+        : 'linux-x86_64'
+dependencies { sabrProtoc "com.google.protobuf:protoc:3.22.3:${protocOs}@exe" }
+def protoRoot = file('src/main/proto')
+def generatedJava = layout.buildDirectory.dir('generated/sabr/java')
+abstract class GenerateSabrProto extends Exec {
+    @OutputDirectory abstract DirectoryProperty getOutputDirectory()
+}
+def generateProto = tasks.register('generateSabrProto', GenerateSabrProto) {
+    inputs.files(fileTree(protoRoot) { include '**/*.proto' })
+    inputs.files(configurations.sabrProtoc)
+    outputDirectory.set(generatedJava)
+    doFirst {
+        def compiler = configurations.sabrProtoc.singleFile
+        if (!compiler.canExecute() && !compiler.setExecutable(true)) {
+            throw new GradleException('Cannot execute the SABR schema compiler')
+        }
+        def destination = generatedJava.get().asFile
+        destination.mkdirs()
+        commandLine([compiler.absolutePath, '--proto_path=' + protoRoot.absolutePath,
+                     '--java_out=lite:' + destination.absolutePath]
+                + fileTree(protoRoot).matching { include '**/*.proto' }.files
+                    .sort { it.path }.collect { it.absolutePath })
+    }
+}
+abstract class GenerateSabrNotices extends DefaultTask {
+    @InputFiles @PathSensitive(PathSensitivity.RELATIVE) abstract ConfigurableFileCollection getNotices()
+    @OutputDirectory abstract DirectoryProperty getOutputDirectory()
+    @Inject abstract FileSystemOperations getFiles()
+    @TaskAction void generate() {
+        files.copy {
+            from(notices)
+            into(outputDirectory.dir('newtube-sabr-legal'))
+        }
+    }
+}
+def legalAssets = tasks.register('generateSabrLegalAssets', GenerateSabrNotices) {
+    notices.from('UPSTREAM-LICENSE', 'PROVENANCE.md')
+    outputDirectory.set(layout.buildDirectory.dir('generated/legalAssets'))
+}
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.java.addGeneratedSourceDirectory(generateProto, { it.outputDirectory })
+        variant.sources.assets.addGeneratedSourceDirectory(legalAssets, { it.outputDirectory })
+    }
+}
