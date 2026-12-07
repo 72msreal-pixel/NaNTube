@@ -877,7 +877,7 @@ internal fun portuguesePortugal() = arrayOf(
     "Instalar",
     "A transferir {0}%",
     "Ocorreu um erro. Tente novamente.",
-    "Permita instalações e volte.",,
+    "Permita instalações e volte.",
     "Equalizador",
     "Usar equalizador",
     "Ajuste dos auscultadores",

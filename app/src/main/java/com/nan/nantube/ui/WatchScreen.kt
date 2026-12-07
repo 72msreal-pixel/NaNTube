@@ -55,6 +55,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -222,6 +223,9 @@ object WatchViewer {
 
     var rotationLocked by mutableStateOf(false)
 
+    // Giữ trạng thái khóa màn hình khi đổi video (autoplay/chọn video khác) lúc đang fullscreen.
+    internal var screenLocked = false
+
     fun updateFullscreen(on: Boolean) {
         fullscreen = on && video != null
     }
@@ -230,6 +234,7 @@ object WatchViewer {
         video = null
         fullscreen = false
         onTheGo = false
+        screenLocked = false
         history.clear()
     }
 
@@ -271,7 +276,7 @@ internal class WatchPlayback(
     private var backgroundAudioOnly = false
 
     var wantPlay by mutableStateOf(true)
-    var locked by mutableStateOf(false)
+    var locked by mutableStateOf(WatchViewer.screenLocked)
     var buffering by mutableStateOf(true)
     var ended by mutableStateOf(false)
     var failed by mutableStateOf(false)
@@ -917,7 +922,10 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
     var fsComments by remember { mutableStateOf(false) }
     LaunchedEffect(fullscreen) { if (!fullscreen) fsComments = false }
     LaunchedEffect(fullscreen) { if (!fullscreen) pb.locked = false }
-    LaunchedEffect(pb.locked) { WatchViewer.rotationLocked = pb.locked }
+    LaunchedEffect(pb.locked) {
+        WatchViewer.rotationLocked = pb.locked
+        WatchViewer.screenLocked = pb.locked
+    }
     DisposableEffect(Unit) { onDispose { WatchViewer.rotationLocked = false } }
     LaunchedEffect(pb.locked) { if (pb.locked) controlsShown = false }
     val fsAnim = remember { Animatable(0f) }
@@ -1848,27 +1856,8 @@ private fun WatchPlayerArea(
                 Box(Modifier.align(Alignment.TopEnd).padding(end = 4.dp, top = if (fullscreen) 16.dp else 0.dp)) {
                     CircleControl(LockOpenIcon, tr(TextKey.Unlock), 40.dp) { pb.locked = false; touch++ }
                 }
-                Row(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .padding(start = 14.dp, end = if (fullscreen) 12.dp else 4.dp, bottom = if (fullscreen) 76.dp else 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (pb.live) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = if (fullscreen) Modifier.offset(y = 14.dp) else Modifier
-                        ) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(Red))
-                            Spacer(Modifier.width(6.dp))
-                            Text(tr(TextKey.Direct), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White)
-                        }
-                    } else Text(
-                        "${clock(pb.positionMs)} / ${clock(pb.durationMs)}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White,
-                        modifier = if (fullscreen) Modifier.offset(y = 14.dp) else Modifier
-                    )
+                ControlsTimeRow(pb, fullscreen, Modifier.align(Alignment.BottomStart)) {
+                    Box(Modifier.size(44.dp))
                 }
             }
         }
@@ -1943,28 +1932,7 @@ private fun WatchPlayerArea(
                         CircleControl(WatchSkipNext, "Sau", 44.dp) { if (hasNext) onNext(); touch++ }
                     }
                 }
-                Row(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .padding(start = 14.dp, end = if (fullscreen) 12.dp else 4.dp, bottom = if (fullscreen) 76.dp else 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (pb.live) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = if (fullscreen) Modifier.offset(y = 14.dp) else Modifier
-                        ) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(Red))
-                            Spacer(Modifier.width(6.dp))
-                            Text(tr(TextKey.Direct), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White)
-                        }
-                    } else Text(
-                        "${clock(pb.positionMs)} / ${clock(pb.durationMs)}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White,
-                        modifier = if (fullscreen) Modifier.offset(y = 14.dp) else Modifier
-                    )
-                    Spacer(Modifier.weight(1f))
+                ControlsTimeRow(pb, fullscreen, Modifier.align(Alignment.BottomStart)) {
                     Box(if (fullscreen) Modifier.offset(y = 14.dp) else Modifier) {
                         ControlIcon(if (fullscreen) WatchFullscreenExit else WatchFullscreen, if (fullscreen) tr(TextKey.ZoomOut) else tr(TextKey.FullScreen), 22.dp) { onFullscreen(); touch++ }
                     }
@@ -2314,6 +2282,40 @@ private fun AmbientGlowBackground(frame: ImageBitmap?) {
                 Brush.verticalGradient(listOf(Color.Transparent, NanColors.Background.copy(alpha = 0.35f), NanColors.Background))
             )
         )
+    }
+}
+
+/** Hàng thời gian dùng chung cho lúc khóa và chưa khóa để vị trí luôn trùng nhau. */
+@Composable
+private fun ControlsTimeRow(
+    pb: WatchPlayback,
+    fullscreen: Boolean,
+    modifier: Modifier,
+    trailing: @Composable () -> Unit
+) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 44.dp)
+            .padding(start = 14.dp, end = if (fullscreen) 12.dp else 4.dp, bottom = if (fullscreen) 76.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (pb.live) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = if (fullscreen) Modifier.offset(y = 14.dp) else Modifier
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(Red))
+                Spacer(Modifier.width(6.dp))
+                Text(tr(TextKey.Direct), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White)
+            }
+        } else Text(
+            "${clock(pb.positionMs)} / ${clock(pb.durationMs)}",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color.White,
+            modifier = if (fullscreen) Modifier.offset(y = 14.dp) else Modifier
+        )
+        Spacer(Modifier.weight(1f))
+        trailing()
     }
 }
 

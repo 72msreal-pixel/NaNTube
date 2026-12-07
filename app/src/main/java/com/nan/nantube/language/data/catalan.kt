@@ -877,7 +877,7 @@ internal fun catalan() = arrayOf(
     "Instal·la",
     "S'està baixant {0}%",
     "S'ha produït un error. Torna-ho a provar.",
-    "Activa el permís d'instal·lació i torna.",,
+    "Activa el permís d'instal·lació i torna.",
     "Equalitzador",
     "Utilitza l'equalitzador",
     "Ajust dels auriculars",

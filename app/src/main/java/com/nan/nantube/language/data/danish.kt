@@ -877,7 +877,7 @@ internal fun danish() = arrayOf(
     "Installer",
     "Downloader {0}%",
     "Der opstod en fejl. Prøv igen.",
-    "Tillad installationer, og vend tilbage.",,
+    "Tillad installationer, og vend tilbage.",
     "Equalizer",
     "Brug equalizer",
     "Hovedtelefontilpasning",

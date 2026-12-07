@@ -877,7 +877,7 @@ internal fun german() = arrayOf(
     "Installieren",
     "Wird heruntergeladen: {0}%",
     "Ein Fehler ist aufgetreten. Versuch es noch einmal.",
-    "Erlaube Installationen und komm zurück.",,
+    "Erlaube Installationen und komm zurück.",
     "Equalizer",
     "Equalizer verwenden",
     "Kopfhöreranpassung",
