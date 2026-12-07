@@ -877,7 +877,7 @@ internal fun galician() = arrayOf(
     "Instalar",
     "Descargando {0}%",
     "Produciuse un erro. Téntao de novo.",
-    "Permite as instalacións e volve.",,
+    "Permite as instalacións e volve.",
     "Ecualizador",
     "Usar o ecualizador",
     "Axuste dos auriculares",

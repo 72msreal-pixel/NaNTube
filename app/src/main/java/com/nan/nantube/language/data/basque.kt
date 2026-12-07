@@ -877,7 +877,7 @@ internal fun basque() = arrayOf(
     "Instalatu",
     "Deskargatzen {0}%",
     "Errorea gertatu da. Saiatu berriro.",
-    "Baimendu instalazioak eta itzuli.",,
+    "Baimendu instalazioak eta itzuli.",
     "Ekualizadorea",
     "Erabili ekualizadorea",
     "Entzungailuen doikuntza",

@@ -877,7 +877,7 @@ internal fun swedish() = arrayOf(
     "Installera",
     "Laddar ned {0}%",
     "Något gick fel. Försök igen.",
-    "Tillåt installationer och kom tillbaka.",,
+    "Tillåt installationer och kom tillbaka.",
     "Equalizer",
     "Använd equalizer",
     "Hörlursanpassning",

@@ -877,7 +877,7 @@ internal fun croatian() = arrayOf(
     "Instaliraj",
     "Preuzimanje {0}%",
     "Došlo je do pogreške. Pokušajte ponovno.",
-    "Dopustite instalacije pa se vratite.",,
+    "Dopustite instalacije pa se vratite.",
     "Ekvilizator",
     "Koristi ekvilizator",
     "Podešavanje slušalica",

@@ -877,7 +877,7 @@ internal fun finnish() = arrayOf(
     "Asenna",
     "Ladataan {0}%",
     "Jokin meni pieleen. Yritä uudelleen.",
-    "Salli asennukset ja palaa takaisin.",,
+    "Salli asennukset ja palaa takaisin.",
     "Taajuuskorjain",
     "Käytä taajuuskorjainta",
     "Kuulokkeiden säätö",

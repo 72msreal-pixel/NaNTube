@@ -877,7 +877,7 @@ internal fun portuguese() = arrayOf(
     "Instalar",
     "Fazendo download {0}%",
     "Algo deu errado. Tente novamente.",
-    "Permita instalações e volte.",,
+    "Permita instalações e volte.",
     "Equalizador",
     "Usar equalizador",
     "Ajuste de fones de ouvido",
