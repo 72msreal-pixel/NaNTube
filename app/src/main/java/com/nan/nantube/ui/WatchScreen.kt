@@ -222,6 +222,9 @@ object WatchViewer {
 
     var rotationLocked by mutableStateOf(false)
 
+    // Giữ trạng thái khóa màn hình khi đổi video (autoplay/chọn video khác) lúc đang fullscreen.
+    internal var screenLocked = false
+
     fun updateFullscreen(on: Boolean) {
         fullscreen = on && video != null
     }
@@ -230,6 +233,7 @@ object WatchViewer {
         video = null
         fullscreen = false
         onTheGo = false
+        screenLocked = false
         history.clear()
     }
 
@@ -271,7 +275,7 @@ internal class WatchPlayback(
     private var backgroundAudioOnly = false
 
     var wantPlay by mutableStateOf(true)
-    var locked by mutableStateOf(false)
+    var locked by mutableStateOf(WatchViewer.screenLocked)
     var buffering by mutableStateOf(true)
     var ended by mutableStateOf(false)
     var failed by mutableStateOf(false)
@@ -917,7 +921,10 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
     var fsComments by remember { mutableStateOf(false) }
     LaunchedEffect(fullscreen) { if (!fullscreen) fsComments = false }
     LaunchedEffect(fullscreen) { if (!fullscreen) pb.locked = false }
-    LaunchedEffect(pb.locked) { WatchViewer.rotationLocked = pb.locked }
+    LaunchedEffect(pb.locked) {
+        WatchViewer.rotationLocked = pb.locked
+        WatchViewer.screenLocked = pb.locked
+    }
     DisposableEffect(Unit) { onDispose { WatchViewer.rotationLocked = false } }
     LaunchedEffect(pb.locked) { if (pb.locked) controlsShown = false }
     val fsAnim = remember { Animatable(0f) }

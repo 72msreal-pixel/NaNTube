@@ -877,7 +877,7 @@ internal fun icelandic() = arrayOf(
     "Setja upp",
     "Sæki {0}%",
     "Eitthvað fór úrskeiðis. Reyndu aftur.",
-    "Leyfðu uppsetningar og komdu svo aftur.",,
+    "Leyfðu uppsetningar og komdu svo aftur.",
     "Tónjafnari",
     "Nota tónjafnara",
     "Stilling heyrnartóla",

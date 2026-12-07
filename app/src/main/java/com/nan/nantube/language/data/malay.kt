@@ -877,7 +877,7 @@ internal fun malay() = arrayOf(
     "Pasang",
     "Memuat turun {0}%",
     "Ralat berlaku. Cuba lagi.",
-    "Benarkan pemasangan, kemudian kembali.",,
+    "Benarkan pemasangan, kemudian kembali.",
     "Penyama",
     "Gunakan penyama",
     "Penalaan fon kepala",

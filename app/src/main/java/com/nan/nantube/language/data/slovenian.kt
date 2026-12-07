@@ -877,7 +877,7 @@ internal fun slovenian() = arrayOf(
     "Namesti",
     "Prenašanje {0}%",
     "Prišlo je do napake. Poskusite znova.",
-    "Dovolite nameščanje in se vrnite.",,
+    "Dovolite nameščanje in se vrnite.",
     "Izenačevalnik",
     "Uporabi izenačevalnik",
     "Prilagoditev slušalk",

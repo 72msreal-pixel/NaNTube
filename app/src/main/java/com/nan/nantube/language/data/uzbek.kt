@@ -877,7 +877,7 @@ internal fun uzbek() = arrayOf(
     "Oʻrnatish",
     "Yuklanmoqda {0}%",
     "Xatolik yuz berdi. Qayta urinib koʻring.",
-    "Oʻrnatishga ruxsat bering va qayting.",,
+    "Oʻrnatishga ruxsat bering va qayting.",
     "Ekvalayzer",
     "Ekvalayzerdan foydalanish",
     "Quloqchin sozlamasi",

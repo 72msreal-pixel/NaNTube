@@ -877,7 +877,7 @@ internal fun polish() = arrayOf(
     "Zainstaluj",
     "Pobieranie {0}%",
     "Coś poszło nie tak. Spróbuj ponownie.",
-    "Zezwól na instalowanie i wróć.",,
+    "Zezwól na instalowanie i wróć.",
     "Korektor",
     "Użyj korektora",
     "Dostrajanie słuchawek",

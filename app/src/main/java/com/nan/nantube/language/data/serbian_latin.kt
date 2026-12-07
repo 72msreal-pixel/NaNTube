@@ -877,7 +877,7 @@ internal fun serbianLatin() = arrayOf(
     "Instaliraj",
     "Preuzimanje {0}%",
     "Došlo je do greške. Pokušajte ponovo.",
-    "Dozvolite instaliranje i vratite se.",,
+    "Dozvolite instaliranje i vratite se.",
     "Ekvilajzer",
     "Koristi ekvilajzer",
     "Podešavanje slušalica",
