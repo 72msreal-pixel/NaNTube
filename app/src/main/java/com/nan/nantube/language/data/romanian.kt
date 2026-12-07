@@ -877,7 +877,7 @@ internal fun romanian() = arrayOf(
     "Instalează",
     "Se descarcă {0}%",
     "A apărut o eroare. Încearcă din nou.",
-    "Permite instalările, apoi revino.",,
+    "Permite instalările, apoi revino.",
     "Egalizator",
     "Folosește egalizatorul",
     "Reglarea căștilor",

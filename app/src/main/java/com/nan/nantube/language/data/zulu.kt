@@ -877,7 +877,7 @@ internal fun zulu() = arrayOf(
     "Faka",
     "Iyalanda {0}%",
     "Kukhona okungahambanga kahle. Zama futhi.",
-    "Vumela ukufakwa bese uyabuya.",,
+    "Vumela ukufakwa bese uyabuya.",
     "Isilinganisi somsindo",
     "Sebenzisa isilinganisi somsindo",
     "Ukulungisa ama-headphone",

@@ -877,7 +877,7 @@ internal fun slovak() = arrayOf(
     "Inštalovať",
     "Sťahovanie {0}%",
     "Vyskytla sa chyba. Skúste to znova.",
-    "Povoľte inštalácie a vráťte sa.",,
+    "Povoľte inštalácie a vráťte sa.",
     "Ekvalizér",
     "Použiť ekvalizér",
     "Doladenie slúchadiel",

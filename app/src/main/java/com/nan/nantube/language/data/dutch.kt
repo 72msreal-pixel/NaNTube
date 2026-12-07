@@ -877,7 +877,7 @@ internal fun dutch() = arrayOf(
     "Installeren",
     "Downloaden {0}%",
     "Er is iets misgegaan. Probeer het opnieuw.",
-    "Sta installaties toe en ga terug.",,
+    "Sta installaties toe en ga terug.",
     "Equalizer",
     "Equalizer gebruiken",
     "Koptelefoonafstemming",

@@ -877,7 +877,7 @@ internal fun afrikaans() = arrayOf(
     "Installeer",
     "Laai af {0}%",
     "Iets het verkeerd geloop. Probeer weer.",
-    "Laat installasies toe en kom dan terug.",,
+    "Laat installasies toe en kom dan terug.",
     "Gelykmaker",
     "Gebruik gelykmaker",
     "Oorfyninstelling",

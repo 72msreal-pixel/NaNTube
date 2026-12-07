@@ -877,7 +877,7 @@ internal fun norwegian() = arrayOf(
     "Installer",
     "Laster ned {0}%",
     "Noe gikk galt. Prøv igjen.",
-    "Tillat installering og kom tilbake.",,
+    "Tillat installering og kom tilbake.",
     "Equalizer",
     "Bruk equalizer",
     "Hodetelefontilpasning",

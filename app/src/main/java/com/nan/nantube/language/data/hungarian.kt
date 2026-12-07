@@ -877,7 +877,7 @@ internal fun hungarian() = arrayOf(
     "Telepítés",
     "Letöltés: {0}%",
     "Hiba történt. Próbáld újra.",
-    "Engedélyezd a telepítést, majd térj vissza.",,
+    "Engedélyezd a telepítést, majd térj vissza.",
     "Hangszínszabályzó",
     "Hangszínszabályzó használata",
     "Fejhallgató hangolása",
