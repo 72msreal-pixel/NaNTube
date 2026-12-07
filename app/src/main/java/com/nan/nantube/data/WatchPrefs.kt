@@ -36,6 +36,13 @@ object WatchPrefs {
 
     var holdSpeed by mutableFloatStateOf(2f)
         private set
+    // Đổi giọng (logic theo MeeTube: PlaybackParameters.pitch, 0.025..2.0, bước 0.025, lưu chung, mặc định 1.0)
+    const val PITCH_MIN = 0.025f
+    const val PITCH_MAX = 2f
+    const val PITCH_STEP = 0.025f
+
+    var pitch by mutableFloatStateOf(1f)
+        private set
     var seekSeconds by mutableIntStateOf(SEEK_STEPS.first())
         private set
     var a11yPlayer by mutableStateOf(false)
@@ -81,6 +88,7 @@ object WatchPrefs {
             stableVolume = json?.optBoolean("stableVolume", true) ?: true
             holdFast = json?.optBoolean("holdFast", true) ?: true
             holdSpeed = json?.optDouble("holdSpeed", 2.0)?.toFloat()?.coerceIn(1f, 5f) ?: 2f
+            pitch = json?.optDouble("pitch", 1.0)?.toFloat()?.coerceIn(PITCH_MIN, PITCH_MAX) ?: 1f
             seekSeconds = json?.optInt("seekSeconds", SEEK_STEPS.first())?.takeIf { it in SEEK_STEPS } ?: SEEK_STEPS.first()
             a11yPlayer = json?.optBoolean("a11yPlayer", false) ?: false
             hideControlsSeconds = json?.optInt("hideControlsSeconds", 0)?.takeIf { it in HIDE_STEPS } ?: 0
@@ -114,6 +122,11 @@ object WatchPrefs {
 
     fun updateHoldSpeed(speed: Float) {
         holdSpeed = speed.coerceIn(1f, 5f)
+        save()
+    }
+
+    fun updatePitch(value: Float) {
+        pitch = (Math.round(value / PITCH_STEP) * PITCH_STEP).coerceIn(PITCH_MIN, PITCH_MAX)
         save()
     }
 
@@ -168,6 +181,7 @@ object WatchPrefs {
             .put("stableVolume", stableVolume)
             .put("holdFast", holdFast)
             .put("holdSpeed", holdSpeed.toDouble())
+            .put("pitch", pitch.toDouble())
             .put("seekSeconds", seekSeconds)
             .put("a11yPlayer", a11yPlayer)
             .put("hideControlsSeconds", hideControlsSeconds)

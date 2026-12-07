@@ -107,7 +107,7 @@ fun ProvideCommentSeek(durationMs: () -> Long, seekTo: (Long) -> Unit, content: 
 
 private val TIMESTAMP = "(?<![\\d:.])\\d{1,2}(?::\\d{2}){1,2}(?![\\d:])"
 
-private fun mentioned(text: String, emojis: Map<String, String>, blue: Color, stamps: Boolean) = buildAnnotatedString {
+private fun mentioned(text: String, emojis: Map<String, String>, blue: Color, stamps: Boolean, links: Boolean = true) = buildAnnotatedString {
     var last = 0
     val emojiPattern = emojis.keys.joinToString("|") { Regex.escape(it) }.takeIf { it.isNotEmpty() }?.let { "$it|" }.orEmpty()
     Regex(emojiPattern + "@[^\\s@]+|https?://\\S+|" + LinkPatterns.bare() + if (stamps) "|$TIMESTAMP" else "").findAll(text).forEach { m ->
@@ -123,7 +123,9 @@ private fun mentioned(text: String, emojis: Map<String, String>, blue: Color, st
             }
             else -> {
                 val url = m.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'')
-                withLink(LinkAnnotation.Url(LinkPatterns.href(url), TextLinkStyles(SpanStyle(color = blue)))) { append(url) }
+                // Bản rút gọn ("Đọc thêm") có link bị cắt dở: không gắn link để chạm vào sẽ mở rộng bình luận thay vì mở link hỏng
+                if (links) withLink(LinkAnnotation.Url(LinkPatterns.href(url), TextLinkStyles(SpanStyle(color = blue)))) { append(url) }
+                else withStyle(SpanStyle(color = blue)) { append(url) }
                 last = m.range.first + url.length
             }
         }
@@ -168,7 +170,7 @@ fun ChatBody(
     Text(
         remember(text, emojis, more, colors, seek) {
             if (!more) mentioned(text, emojis, colors.Blue, seek != null) else buildAnnotatedString {
-                append(mentioned(text, emojis, colors.Blue, seek != null))
+                append(mentioned(text, emojis, colors.Blue, seek != null, links = false))
                 append(CHAT_ELLIPSIS)
                 withStyle(SpanStyle(color = colors.TextSecondary)) { append(CHAT_MORE) }
             }

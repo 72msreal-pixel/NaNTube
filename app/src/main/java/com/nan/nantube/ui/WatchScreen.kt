@@ -129,6 +129,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -219,6 +220,8 @@ object WatchViewer {
     var fullscreen by mutableStateOf(false)
         private set
 
+    var rotationLocked by mutableStateOf(false)
+
     fun updateFullscreen(on: Boolean) {
         fullscreen = on && video != null
     }
@@ -239,6 +242,7 @@ private enum class WatchPanel { Description, Comments, Transcript }
 private val NoRipple: androidx.compose.foundation.Indication? = null
 
 private const val MAX_RECOVERY = 4
+private const val RETRY_FOREVER_DELAY_MS = 3000L
 private const val HIGHEST_SIDE = 100_000
 private val AUDIO_REP = Regex("aud(\\d+)_")
 
@@ -252,6 +256,7 @@ internal class WatchPlayback(
         .setLoadControl(ShortsMedia.watchLoadControl())
         .build().apply {
             playWhenReady = true
+            playbackParameters = PlaybackParameters(1f, WatchPrefs.pitch)
             setWakeMode(C.WAKE_MODE_NETWORK)
             // false: không xin/nhường audio focus, để game hay app khác giành focus cũng không làm ngắt nhạc phát nền
             setAudioAttributes(
@@ -323,6 +328,7 @@ internal class WatchPlayback(
     private var lastResortUsed = false
     private var defaultQuality = VideoQualityMode.AUTO
     private var job: Job? = null
+    private var retryJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     init {
@@ -409,6 +415,7 @@ internal class WatchPlayback(
         if (released) return
         started = true
         job?.cancel()
+        retryJob?.cancel()
         failed = false
         job = scope.launch {
             try {
@@ -457,7 +464,20 @@ internal class WatchPlayback(
         }
         if (tries >= MAX_RECOVERY) {
             if (lastResortUsed) {
-                failed = true
+                // Không báo lỗi: cứ im lặng thử lại liên tục (mất mạng, lỗi tạm thời...) cho tới khi phát được
+                failed = false
+                buffering = true
+                retryJob?.cancel()
+                retryJob = scope.launch {
+                    delay(RETRY_FOREVER_DELAY_MS)
+                    if (released) return@launch
+                    tries = 0
+                    lastResortUsed = false
+                    refused.clear()
+                    PlaybackIdentity.rerollSoon(video.id, force = true)
+                    ShortsPlayback.forget(video.id)
+                    start(positionMs.takeIf { it > 0L })
+                }
                 return
             }
             lastResortUsed = true
@@ -465,6 +485,7 @@ internal class WatchPlayback(
             refused.clear()
             PlaybackIdentity.rerollSoon(video.id)
         }
+        buffering = true
         tries++
         val at = player.currentPosition.coerceAtLeast(positionMs)
         failedSource?.let { refused.add(it) }
@@ -499,6 +520,11 @@ internal class WatchPlayback(
     fun selectSpeed(value: Float) {
         speed = value
         player.setPlaybackSpeed(value)
+    }
+
+    fun selectPitch(value: Float) {
+        WatchPrefs.updatePitch(value)
+        if (!released) player.playbackParameters = PlaybackParameters(player.playbackParameters.speed, WatchPrefs.pitch)
     }
 
     var holdFast by mutableStateOf(false)
@@ -895,6 +921,8 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
     var fsComments by remember { mutableStateOf(false) }
     LaunchedEffect(fullscreen) { if (!fullscreen) fsComments = false }
     LaunchedEffect(fullscreen) { if (!fullscreen) pb.locked = false }
+    LaunchedEffect(pb.locked) { WatchViewer.rotationLocked = pb.locked }
+    DisposableEffect(Unit) { onDispose { WatchViewer.rotationLocked = false } }
     LaunchedEffect(pb.locked) { if (pb.locked) controlsShown = false }
     val fsAnim = remember { Animatable(0f) }
     LaunchedEffect(fsComments, fullscreen) { fsAnim.animateTo(if (fsComments && fullscreen) 1f else 0f, tween(260)) }
@@ -1301,13 +1329,14 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
                         onSwipeUpEnd = { moreSettle(it) }
                     )
                 )
-                if (!PipState.inPip && suggest == null && (!fullscreen || (controlsShown && !pb.locked))) WatchSeekBar(
+                if (!PipState.inPip && suggest == null && (!fullscreen || controlsShown)) WatchSeekBar(
                     live = pb.live,
                     positionMs = pb.positionMs,
                     durationMs = pb.durationMs,
                     bufferedMs = pb.bufferedMs,
                     onSeek = { pb.seekTo(it) },
-                    active = controlsShown,
+                    active = controlsShown && !pb.locked,
+                    readOnly = pb.locked,
                     onDragging = { seekDragging = it },
                     modifier = Modifier.align(Alignment.BottomCenter)
                         .graphicsLayer { alpha = (1f - minF() * 5f).coerceIn(0f, 1f) }
@@ -1823,6 +1852,28 @@ private fun WatchPlayerArea(
                 Box(Modifier.align(Alignment.TopEnd).padding(end = 4.dp, top = if (fullscreen) 16.dp else 0.dp)) {
                     CircleControl(LockOpenIcon, tr(TextKey.Unlock), 40.dp) { pb.locked = false; touch++ }
                 }
+                Row(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                        .padding(start = 14.dp, end = if (fullscreen) 12.dp else 4.dp, bottom = if (fullscreen) 76.dp else 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (pb.live) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = if (fullscreen) Modifier.offset(y = 14.dp) else Modifier
+                        ) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(Red))
+                            Spacer(Modifier.width(6.dp))
+                            Text(tr(TextKey.Direct), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White)
+                        }
+                    } else Text(
+                        "${clock(pb.positionMs)} / ${clock(pb.durationMs)}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White,
+                        modifier = if (fullscreen) Modifier.offset(y = 14.dp) else Modifier
+                    )
+                }
             }
         }
 
@@ -2313,6 +2364,7 @@ private fun WatchSeekBar(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = true,
+    readOnly: Boolean = false,
     onDragging: (Boolean) -> Unit = {}
 ) {
     var drag by remember { mutableStateOf<Float?>(null) }
@@ -2329,7 +2381,7 @@ private fun WatchSeekBar(
     val knobScale by animateFloatAsState(1f + knobBoost * 1.2f, label = "watchKnob")
     val thumbAmount by animateFloatAsState(if (active || dragging) 1f else 0f, tween(160), label = "watchThumb")
     val trackHeight by animateDpAsState(if (dragging) 3.dp else 2.dp, tween(120), label = "watchTrack")
-    val accent by animateColorAsState(if (active || dragging) Color(0xFFFF0033) else Color(0xFFCCCCCC), tween(180), label = "watchAccent")
+    val accent by animateColorAsState(if (active || dragging || readOnly) Color(0xFFFF0033) else Color(0xFFCCCCCC), tween(180), label = "watchAccent")
     val played = if (live) 1f else if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val frac = drag ?: played
     val playedNow by rememberUpdatedState(played)
@@ -2353,7 +2405,7 @@ private fun WatchSeekBar(
                 .fillMaxWidth()
                 .height(30.dp)
                 .then(
-                    if (!active || live) Modifier else Modifier.pointerInput(durationMs) {
+                    if (!active || live || readOnly) Modifier else Modifier.pointerInput(durationMs) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             if (durationMs <= 0L || size.width <= 0) return@awaitEachGesture

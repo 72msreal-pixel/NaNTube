@@ -877,5 +877,6 @@ internal fun english() = arrayOf(
     "Install",
     "Downloading {0}%",
     "Something went wrong, try again",
-    "Allow installs, then come back"
+    "Allow installs, then come back",
+    "Voice changer"
 )

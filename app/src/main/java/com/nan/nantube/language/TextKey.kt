@@ -877,5 +877,6 @@ internal enum class TextKey {
     UpdateInstall,
     UpdateDownloading,
     UpdateFailed,
-    UpdateAllowInstall
+    UpdateAllowInstall,
+    VoiceChanger
 }

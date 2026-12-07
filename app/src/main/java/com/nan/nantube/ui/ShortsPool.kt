@@ -13,6 +13,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
+import com.nan.nantube.data.WatchPrefs
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -117,6 +118,11 @@ object ShortsPool {
     fun selectSpeed(value: Float) {
         speed = value
         slots.values.forEach { it.player.setPlaybackSpeed(value) }
+    }
+
+    fun selectPitch(value: Float) {
+        WatchPrefs.updatePitch(value)
+        slots.values.forEach { it.player.playbackParameters = PlaybackParameters(it.player.playbackParameters.speed, WatchPrefs.pitch) }
     }
 
     private var held = false
@@ -384,7 +390,7 @@ object ShortsPool {
             .setLoadControl(ShortsMedia.loadControl())
             .build().apply {
                 repeatMode = repeatModeFor()
-                playbackParameters = PlaybackParameters(ShortsPool.speed)
+                playbackParameters = PlaybackParameters(ShortsPool.speed, WatchPrefs.pitch)
                 playWhenReady = false
                 setWakeMode(C.WAKE_MODE_NETWORK)
                 // false: không xin/nhường audio focus, để game hay app khác giành focus cũng không làm ngắt nhạc phát nền

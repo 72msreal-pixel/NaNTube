@@ -877,5 +877,6 @@ internal fun vietnamese() = arrayOf(
     "Cài đặt",
     "Đang tải {0}%",
     "Lỗi rồi, thử lại nhé",
-    "Bật cho phép cài đặt rồi quay lại nhé"
+    "Bật cho phép cài đặt rồi quay lại nhé",
+    "Đổi giọng"
 )
