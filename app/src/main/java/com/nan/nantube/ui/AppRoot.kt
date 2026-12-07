@@ -215,6 +215,37 @@ fun AppRoot() {
         onDispose { activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
 
+    // Xoay máy: dọc <-> ngang tự vào/thoát toàn màn hình như YouTube (không xoay khi đã khóa màn hình hoặc tắt tự xoay của hệ thống)
+    val watchOpen = WatchViewer.video != null
+    DisposableEffect(watchOpen, activity) {
+        val ctx = activity
+        if (!watchOpen || ctx == null) return@DisposableEffect onDispose { }
+        var sawLandscape = false
+        val listener = object : android.view.OrientationEventListener(ctx) {
+            override fun onOrientationChanged(angle: Int) {
+                if (angle == android.view.OrientationEventListener.ORIENTATION_UNKNOWN || WatchViewer.rotationLocked || PipState.inPip) return
+                val autoRotate = try {
+                    android.provider.Settings.System.getInt(ctx.contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION, 1) == 1
+                } catch (_: Exception) { true }
+                if (!autoRotate) return
+                val landscape = angle in 70..110 || angle in 250..290
+                val portrait = angle <= 20 || angle >= 340
+                if (landscape) {
+                    sawLandscape = true
+                    if (!WatchViewer.fullscreen) WatchViewer.updateFullscreen(true)
+                } else if (portrait) {
+                    // vào toàn màn hình bằng nút khi đang cầm dọc thì chưa thoát cho tới khi người dùng xoay ngang rồi xoay lại
+                    if (WatchViewer.fullscreen && sawLandscape) {
+                        WatchViewer.updateFullscreen(false)
+                        sawLandscape = false
+                    }
+                }
+            }
+        }
+        if (listener.canDetectOrientation()) listener.enable()
+        onDispose { listener.disable() }
+    }
+
     LaunchedEffect(ShortsMini.startSerial) {
         if (ShortsMini.startSerial == 0 || (tab != Tab.Main && tab != Tab.Shorts)) return@LaunchedEffect
         ShortsViewer.close()

@@ -95,7 +95,8 @@ internal enum class WatchSheetPage(private val textKey: TextKey?) {
     More(TextKey.OtherOptions),
     Sleep(TextKey.SleepTimer),
     Seek(TextKey.RewindStepWhenDoubleClicking),
-    HoldSpeed(TextKey.FastForwardSpeedWhenHeld);
+    HoldSpeed(TextKey.FastForwardSpeedWhenHeld),
+    Equalizer(TextKey.Equalizer);
 
     val title: String get() = textKey?.let { tr(it) } ?: ""
 }
@@ -122,6 +123,9 @@ private val QualityIcon: ImageVector by lazy {
         "WatchSheetQuality",
         "M21 4h-7", "M10 4H3", "M21 12h-9", "M8 12H3", "M21 20h-5", "M12 20H3", "M14 2v4", "M8 10v4", "M16 18v4"
     )
+}
+private val EqualizerIcon: ImageVector by lazy {
+    lucide("WatchSheetEqualizer", "M4 21v-7", "M4 10V3", "M12 21v-9", "M12 8V3", "M20 21v-5", "M20 12V3", "M2 14h4", "M10 8h4", "M18 16h4")
 }
 private val SpeedIcon: ImageVector by lazy {
     ImageVector.Builder("WatchSheetSpeed", 24.dp, 24.dp, 24f, 24f).apply {
@@ -209,6 +213,7 @@ internal fun WatchSettingsSheet(
             WatchSheetPage.Main -> listOfNotNull(
                 SheetEntry(QualityIcon, tr(TextKey.Quality), pb.quality?.let { "${it}p" } ?: auto, chevron = true) { onPage(WatchSheetPage.Quality) },
                 SheetEntry(SpeedIcon, tr(TextKey.PlaybackSpeed), speedShort(pb.speed), chevron = true) { onPage(WatchSheetPage.Speed) },
+                SheetEntry(EqualizerIcon, tr(TextKey.Equalizer), equalizerSummary(), chevron = true) { onPage(WatchSheetPage.Equalizer) },
                 SheetEntry(AudioLinesIcon, tr(TextKey.AudioVersion), pickedAudio?.label ?: tr(TextKey.Default), chevron = true) { onPage(WatchSheetPage.Audio) },
                 SheetEntry(CaptionsIcon, tr(TextKey.Caption), activeTrack?.label) { onPage(WatchSheetPage.Captions) },
                 SheetEntry(LockIcon, tr(TextKey.LockScreen), iconSize = 21.dp) { pb.locked = true; onClose() }.takeIf { WatchViewer.fullscreen },
@@ -257,6 +262,9 @@ internal fun WatchSettingsSheet(
 
         if (page == WatchSheetPage.Speed) {
             SpeedPicker(pb.speed) { pb.selectSpeed(it) }
+        } else if (page == WatchSheetPage.Equalizer) {
+            SheetHeader(page.title) { onPage(parentOf(page)) }
+            EqualizerPanel()
         } else if (page == WatchSheetPage.HoldSpeed) {
             SheetHeader(page.title) { onPage(parentOf(page)) }
             SpeedPicker(WatchPrefs.holdSpeed, min = 1f) { WatchPrefs.updateHoldSpeed(it) }
