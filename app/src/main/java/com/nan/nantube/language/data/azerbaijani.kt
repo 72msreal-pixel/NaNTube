@@ -877,7 +877,7 @@ internal fun azerbaijani() = arrayOf(
     "Quraşdır",
     "Yüklənir {0}%",
     "Xəta baş verdi, yenidən cəhd edin.",
-    "Quraşdırmaya icazə verin və geri qayıdın.",,
+    "Quraşdırmaya icazə verin və geri qayıdın.",
     "Ekvalayzer",
     "Ekvalayzerdən istifadə et",
     "Qulaqlıq tənzimləməsi",

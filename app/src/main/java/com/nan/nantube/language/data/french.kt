@@ -877,7 +877,7 @@ internal fun french() = arrayOf(
     "Installer",
     "Téléchargement : {0} %",
     "Une erreur s'est produite. Réessayez.",
-    "Autorisez les installations, puis revenez.",,
+    "Autorisez les installations, puis revenez.",
     "Égaliseur",
     "Utiliser l'égaliseur",
     "Réglage du casque",

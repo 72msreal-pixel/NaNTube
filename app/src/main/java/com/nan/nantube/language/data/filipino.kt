@@ -877,7 +877,7 @@ internal fun filipino() = arrayOf(
     "I-install",
     "Nagda-download {0}%",
     "Nagkaproblema. Subukan ulit.",
-    "Payagan ang pag-install at bumalik.",,
+    "Payagan ang pag-install at bumalik.",
     "Equalizer",
     "Gamitin ang equalizer",
     "Pag-tune ng headphone",

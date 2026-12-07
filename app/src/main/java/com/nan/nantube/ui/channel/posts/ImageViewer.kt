@@ -7,7 +7,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,7 +20,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,11 +48,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Size
 import com.nan.nantube.ui.IconClose
 
 private const val MAX_ZOOM = 5f
-private const val DOUBLE_TAP_ZOOM = 2.5f
 
 @Composable
 internal fun ImageViewer(images: List<String>, startIndex: Int, onClose: () -> Unit) {
@@ -99,6 +106,24 @@ private fun ZoomableImage(url: String, current: Boolean) {
     var box by remember { mutableStateOf(IntSize.Zero) }
     var source by remember(url) { mutableStateOf(fullSize(url)) }
     var loading by remember(url) { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    var settle by remember { mutableStateOf<Job?>(null) }
+
+    // Thả tay -> thu ảnh về cỡ ban đầu (kiểu YouTube).
+    fun springBack() {
+        val fromScale = scale
+        val fromOffset = offset
+        if (fromScale <= 1f && fromOffset == Offset.Zero) return
+        settle?.cancel()
+        settle = scope.launch {
+            animate(0f, 1f, animationSpec = tween(250, easing = FastOutSlowInEasing)) { t, _ ->
+                scale = fromScale + (1f - fromScale) * t
+                offset = fromOffset * (1f - t)
+            }
+            scale = 1f
+            offset = Offset.Zero
+        }
+    }
 
     LaunchedEffect(current) {
         if (!current) {
@@ -117,20 +142,9 @@ private fun ZoomableImage(url: String, current: Boolean) {
         Modifier.fillMaxSize()
             .onSizeChanged { box = it }
             .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { tap ->
-                    if (scale > 1f) {
-                        scale = 1f
-                        offset = Offset.Zero
-                    } else {
-                        val center = Offset(box.width / 2f, box.height / 2f)
-                        scale = DOUBLE_TAP_ZOOM
-                        offset = clamp((center - tap) * (DOUBLE_TAP_ZOOM - 1f), DOUBLE_TAP_ZOOM)
-                    }
-                })
-            }
-            .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    settle?.cancel()
                     do {
                         val event = awaitPointerEvent()
                         val pinch = event.changes.size > 1
@@ -139,10 +153,12 @@ private fun ZoomableImage(url: String, current: Boolean) {
                             val pan = event.calculatePan()
                             val centroid = event.calculateCentroid(useCurrent = false)
                             val center = Offset(box.width / 2f, box.height / 2f)
+                            if (!zoom.isFinite() || zoom <= 0f) continue
                             val newScale = (scale * zoom).coerceIn(1f, MAX_ZOOM)
                             val applied = newScale / scale
                             val newOffset = if (newScale <= 1f) Offset.Zero
                             else clamp(offset * applied + pan + (centroid - center) * (1f - applied), newScale)
+                            if (!newOffset.x.isFinite() || !newOffset.y.isFinite()) continue
                             if (newScale != scale || newOffset != offset) {
                                 scale = newScale
                                 offset = newOffset
@@ -150,11 +166,21 @@ private fun ZoomableImage(url: String, current: Boolean) {
                             }
                         }
                     } while (event.changes.any { it.pressed })
+                    springBack()
                 }
             }
     ) {
+        val ctx = LocalContext.current
+        // Software bitmap, giới hạn 2048px: bitmap phần cứng/quá lớn bị GPU vẽ đen khi phóng to.
+        val request = remember(source) {
+            ImageRequest.Builder(ctx)
+                .data(source)
+                .size(Size(2048, 2048))
+                .allowHardware(false)
+                .build()
+        }
         AsyncImage(
-            model = source,
+            model = request,
             contentDescription = null,
             contentScale = ContentScale.Fit,
             onSuccess = { loading = false },

@@ -877,7 +877,7 @@ internal fun czech() = arrayOf(
     "Instalovat",
     "Stahování {0}%",
     "Něco se pokazilo. Zkuste to znovu.",
-    "Povolte instalování a vraťte se.",,
+    "Povolte instalování a vraťte se.",
     "Ekvalizér",
     "Použít ekvalizér",
     "Doladění sluchátek",

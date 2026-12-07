@@ -877,7 +877,7 @@ internal fun lithuanian() = arrayOf(
     "Įdiegti",
     "Atsisiunčiama {0}%",
     "Įvyko klaida. Bandykite dar kartą.",
-    "Leiskite diegti ir grįžkite.",,
+    "Leiskite diegti ir grįžkite.",
     "Glodintuvas",
     "Naudoti glodintuvą",
     "Ausinių derinimas",
