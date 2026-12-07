@@ -877,5 +877,21 @@ internal fun vietnamese() = arrayOf(
     "Cài đặt",
     "Đang tải {0}%",
     "Lỗi rồi, thử lại nhé",
-    "Bật cho phép cài đặt rồi quay lại nhé"
+    "Bật cho phép cài đặt rồi quay lại nhé",
+    "Bộ chỉnh âm",
+    "Dùng bộ chỉnh âm",
+    "Tinh chỉnh theo tai nghe",
+    "Đang tắt. Chọn mẫu tai nghe của bạn để cân chỉnh chất âm cân bằng hơn",
+    "Tùy chỉnh",
+    "Các dải tần",
+    "Đặt lại",
+    "Tìm tai nghe",
+    "Đang tải danh sách tai nghe…",
+    "Không tải được dữ liệu tai nghe",
+    "Tắt tinh chỉnh tai nghe",
+    "Thiết bị này không hỗ trợ bộ chỉnh âm",
+    "bởi {0}",
+    "Đã áp dụng cho {0}",
+    "Đang tải {0}…",
+    "Đổi cách hiển thị dải tần"
 )

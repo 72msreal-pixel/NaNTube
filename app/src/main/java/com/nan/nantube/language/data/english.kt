@@ -877,5 +877,21 @@ internal fun english() = arrayOf(
     "Install",
     "Downloading {0}%",
     "Something went wrong, try again",
-    "Allow installs, then come back"
+    "Allow installs, then come back",
+    "Equalizer",
+    "Use equalizer",
+    "Headphone tuning",
+    "Off. Pick your headphone model to balance the sound",
+    "Custom",
+    "Bands",
+    "Reset",
+    "Search headphones",
+    "Loading headphone list…",
+    "Couldn't load the headphone data",
+    "Turn off headphone tuning",
+    "Equalizer isn't available on this device",
+    "by {0}",
+    "Applied tuning for {0}",
+    "Loading {0}…",
+    "Change band layout"
 )

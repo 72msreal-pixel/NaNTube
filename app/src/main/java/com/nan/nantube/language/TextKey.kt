@@ -877,5 +877,21 @@ internal enum class TextKey {
     UpdateInstall,
     UpdateDownloading,
     UpdateFailed,
-    UpdateAllowInstall
+    UpdateAllowInstall,
+    Equalizer,
+    UseEqualizer,
+    HeadphoneTuning,
+    HeadphoneTuningOff,
+    EqCustom,
+    EqBands,
+    EqReset,
+    EqSearchHeadphone,
+    EqLoadingHeadphones,
+    EqHeadphoneFailed,
+    EqHeadphoneOff,
+    EqUnavailable,
+    EqHeadphoneBy,
+    EqHeadphoneApplied,
+    EqFetching,
+    EqToggleLayout
 }

@@ -1,5 +1,6 @@
 package com.nan.nantube.ui
 
+import com.nan.nantube.data.WatchPrefs
 import com.nan.nantube.ui.general.PlayerStats
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
@@ -105,6 +106,9 @@ private val TranscriptIcon: ImageVector by lazy {
 private val AudioTrackIcon: ImageVector by lazy {
     lucide("ShortsAudioTrack", "M2 10v3", "M6 6v11", "M10 3v18", "M14 8v7", "M18 5v13", "M22 10v3")
 }
+private val EqualizerIcon: ImageVector by lazy {
+    lucide("ShortsEqualizer", "M4 21v-7", "M4 10V3", "M12 21v-9", "M12 8V3", "M20 21v-5", "M20 12V3", "M2 14h4", "M10 8h4", "M18 16h4")
+}
 private val SpeedIcon: ImageVector by lazy { lucide("ShortsSpeed", "m12 14 4-4", "M3.34 19a10 10 0 1 1 17.32 0") }
 private val AutoScrollIcon: ImageVector by lazy { lucide("ShortsAutoScroll", "m7 6 5 5 5-5", "m7 13 5 5 5-5") }
 private val NotInterestedIcon: ImageVector by lazy { lucide("ShortsNotInterested", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0z", "M4.9 4.9l14.2 14.2") }
@@ -115,7 +119,8 @@ private enum class MenuPage(private val textKey: TextKey?) {
     Quality(TextKey.Quality),
     Captions(TextKey.Caption),
     Audio(TextKey.AudioVersion),
-    Speed(TextKey.PlaybackSpeed);
+    Speed(TextKey.PlaybackSpeed),
+    Equalizer(TextKey.Equalizer);
 
     val title: String get() = textKey?.let { tr(it) } ?: ""
 }
@@ -170,6 +175,7 @@ fun ColumnScope.ShortsMenuContent(
         MenuEntry(CleanScreenIcon, tr(TextKey.CleanTheScreen), onClick = onClean),
         MenuEntry(CaptionsIcon, tr(TextKey.Caption), selectedTrack?.label ?: tr(TextKey.TurnOff), true) { page = MenuPage.Captions },
         MenuEntry(SpeedIcon, tr(TextKey.PlaybackSpeed), speedLabel(ShortsPool.speed), true) { page = MenuPage.Speed },
+        MenuEntry(EqualizerIcon, tr(TextKey.Equalizer), equalizerSummary(), true) { page = MenuPage.Equalizer },
         MenuEntry(Lucide.Settings, tr(TextKey.Quality), ShortsPool.quality?.let { "${it}p" } ?: auto, true) { page = MenuPage.Quality },
         MenuEntry(AutoScrollIcon, tr(TextKey.AutomaticSwipe), if (ShortsPool.autoScroll) tr(TextKey.TurnOn) else tr(TextKey.TurnOff)) {
             ShortsPool.selectAutoScroll(!ShortsPool.autoScroll)
@@ -201,11 +207,12 @@ fun ColumnScope.ShortsMenuContent(
             choices = audios.mapIndexed { i, a -> Choice(a.label, selectedAudio?.key == a.key) { ShortsPool.selectAudio(if (i == 0) null else a.key); onDismiss() } },
             note = if (audios.size < 2) tr(TextKey.ThisVideoOnlyHasAnAudioTrack) else null
         )
+        MenuPage.Equalizer -> SubPage(emptyList())
         MenuPage.Speed -> SubPage(SPEEDS.map { speed -> Choice(speedLabel(speed), ShortsPool.speed == speed) { ShortsPool.selectSpeed(speed); onDismiss() } })
     }
 
     if (sub != null) SubHeader(page.title) { page = page.parent() }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
+    if (page == MenuPage.Equalizer) EqualizerPanel() else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
         if (sub == null) {
             items(entries) { OptionRow(it) }
         } else {
