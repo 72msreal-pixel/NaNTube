@@ -1,5 +1,6 @@
 package com.nan.nantube.ui
 
+import com.nan.nantube.data.WatchPrefs
 import com.nan.nantube.ui.general.PlayerStats
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
@@ -115,7 +116,9 @@ private enum class MenuPage(private val textKey: TextKey?) {
     Quality(TextKey.Quality),
     Captions(TextKey.Caption),
     Audio(TextKey.AudioVersion),
-    Speed(TextKey.PlaybackSpeed);
+    Speed(TextKey.PlaybackSpeed),
+    Pitch(TextKey.VoiceChanger),
+    Equalizer(TextKey.Equalizer);
 
     val title: String get() = textKey?.let { tr(it) } ?: ""
 }
@@ -170,6 +173,8 @@ fun ColumnScope.ShortsMenuContent(
         MenuEntry(CleanScreenIcon, tr(TextKey.CleanTheScreen), onClick = onClean),
         MenuEntry(CaptionsIcon, tr(TextKey.Caption), selectedTrack?.label ?: tr(TextKey.TurnOff), true) { page = MenuPage.Captions },
         MenuEntry(SpeedIcon, tr(TextKey.PlaybackSpeed), speedLabel(ShortsPool.speed), true) { page = MenuPage.Speed },
+        MenuEntry(AudioTrackIcon, tr(TextKey.Equalizer), equalizerSummary(), true) { page = MenuPage.Equalizer },
+        MenuEntry(AudioTrackIcon, tr(TextKey.VoiceChanger), pitchShort(WatchPrefs.pitch), true) { page = MenuPage.Pitch },
         MenuEntry(Lucide.Settings, tr(TextKey.Quality), ShortsPool.quality?.let { "${it}p" } ?: auto, true) { page = MenuPage.Quality },
         MenuEntry(AutoScrollIcon, tr(TextKey.AutomaticSwipe), if (ShortsPool.autoScroll) tr(TextKey.TurnOn) else tr(TextKey.TurnOff)) {
             ShortsPool.selectAutoScroll(!ShortsPool.autoScroll)
@@ -201,13 +206,16 @@ fun ColumnScope.ShortsMenuContent(
             choices = audios.mapIndexed { i, a -> Choice(a.label, selectedAudio?.key == a.key) { ShortsPool.selectAudio(if (i == 0) null else a.key); onDismiss() } },
             note = if (audios.size < 2) tr(TextKey.ThisVideoOnlyHasAnAudioTrack) else null
         )
+        MenuPage.Pitch, MenuPage.Equalizer -> SubPage(emptyList())
         MenuPage.Speed -> SubPage(SPEEDS.map { speed -> Choice(speedLabel(speed), ShortsPool.speed == speed) { ShortsPool.selectSpeed(speed); onDismiss() } })
     }
 
     if (sub != null) SubHeader(page.title) { page = page.parent() }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
+    if (page == MenuPage.Equalizer) EqualizerPanel() else LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
         if (sub == null) {
             items(entries) { OptionRow(it) }
+        } else if (page == MenuPage.Pitch) {
+            item { PitchPicker(WatchPrefs.pitch) { ShortsPool.selectPitch(it) } }
         } else {
             items(sub.choices) { ChoiceRow(it) }
             sub.note?.let { note -> item { PanelNote(note) } }

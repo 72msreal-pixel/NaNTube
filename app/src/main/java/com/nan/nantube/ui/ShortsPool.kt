@@ -13,6 +13,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
+import com.nan.nantube.data.WatchPrefs
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -117,6 +118,11 @@ object ShortsPool {
     fun selectSpeed(value: Float) {
         speed = value
         slots.values.forEach { it.player.setPlaybackSpeed(value) }
+    }
+
+    fun selectPitch(value: Float) {
+        WatchPrefs.updatePitch(value)
+        slots.values.forEach { it.player.playbackParameters = PlaybackParameters(it.player.playbackParameters.speed, WatchPrefs.pitch) }
     }
 
     private var held = false
@@ -374,17 +380,18 @@ object ShortsPool {
         slot.job?.cancel()
         slot.retryJob?.cancel()
         PlaybackFocus.detach(slot.player)
+        com.nan.nantube.data.AudioEq.detach(slot.player)
         slot.player.release()
     }
 
     private fun create(video: VideoItem): ShortSlot? {
         val context = app ?: return null
         Connectivity.start(context)
-        val player = ExoPlayer.Builder(context)
+        val player = ExoPlayer.Builder(context, com.nan.nantube.data.AudioEq.RenderersFactory(context))
             .setLoadControl(ShortsMedia.loadControl())
             .build().apply {
                 repeatMode = repeatModeFor()
-                playbackParameters = PlaybackParameters(ShortsPool.speed)
+                playbackParameters = PlaybackParameters(ShortsPool.speed, WatchPrefs.pitch)
                 playWhenReady = false
                 setWakeMode(C.WAKE_MODE_NETWORK)
                 // false: không xin/nhường audio focus, để game hay app khác giành focus cũng không làm ngắt nhạc phát nền
@@ -393,6 +400,7 @@ object ShortsPool {
                     false
                 )
                 PlaybackFocus.attach(context, this)
+                com.nan.nantube.data.AudioEq.attach(this, context)
             }
         val slot = ShortSlot(video, player)
         player.addListener(object : Player.Listener {

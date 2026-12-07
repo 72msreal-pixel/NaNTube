@@ -95,7 +95,9 @@ internal enum class WatchSheetPage(private val textKey: TextKey?) {
     More(TextKey.OtherOptions),
     Sleep(TextKey.SleepTimer),
     Seek(TextKey.RewindStepWhenDoubleClicking),
-    HoldSpeed(TextKey.FastForwardSpeedWhenHeld);
+    HoldSpeed(TextKey.FastForwardSpeedWhenHeld),
+    Pitch(TextKey.VoiceChanger),
+    Equalizer(TextKey.Equalizer);
 
     val title: String get() = textKey?.let { tr(it) } ?: ""
 }
@@ -171,6 +173,8 @@ private val SleepIcon: ImageVector by lazy { lucide("WatchSheetSleep", "M12 3a6 
 
 private val SHEET_SIDE_MARGIN = 12.dp
 
+internal fun pitchShort(pitch: Float) = if (pitch == 1f) tr(TextKey.Normal) else "%.3f".format(Locale.US, pitch).trimEnd('0').trimEnd('.')
+
 private fun speedShort(speed: Float) = speed.toString().removeSuffix(".0") + "x"
 
 private class SheetEntry(
@@ -209,6 +213,8 @@ internal fun WatchSettingsSheet(
             WatchSheetPage.Main -> listOfNotNull(
                 SheetEntry(QualityIcon, tr(TextKey.Quality), pb.quality?.let { "${it}p" } ?: auto, chevron = true) { onPage(WatchSheetPage.Quality) },
                 SheetEntry(SpeedIcon, tr(TextKey.PlaybackSpeed), speedShort(pb.speed), chevron = true) { onPage(WatchSheetPage.Speed) },
+                SheetEntry(AudioLinesIcon, tr(TextKey.Equalizer), equalizerSummary(), chevron = true) { onPage(WatchSheetPage.Equalizer) },
+                SheetEntry(AudioLinesIcon, tr(TextKey.VoiceChanger), pitchShort(WatchPrefs.pitch), chevron = true) { onPage(WatchSheetPage.Pitch) },
                 SheetEntry(AudioLinesIcon, tr(TextKey.AudioVersion), pickedAudio?.label ?: tr(TextKey.Default), chevron = true) { onPage(WatchSheetPage.Audio) },
                 SheetEntry(CaptionsIcon, tr(TextKey.Caption), activeTrack?.label) { onPage(WatchSheetPage.Captions) },
                 SheetEntry(LockIcon, tr(TextKey.LockScreen), iconSize = 21.dp) { pb.locked = true; onClose() }.takeIf { WatchViewer.fullscreen },
@@ -257,6 +263,12 @@ internal fun WatchSettingsSheet(
 
         if (page == WatchSheetPage.Speed) {
             SpeedPicker(pb.speed) { pb.selectSpeed(it) }
+        } else if (page == WatchSheetPage.Equalizer) {
+            SheetHeader(page.title) { onPage(parentOf(page)) }
+            EqualizerPanel()
+        } else if (page == WatchSheetPage.Pitch) {
+            SheetHeader(page.title) { onPage(parentOf(page)) }
+            PitchPicker(WatchPrefs.pitch) { pb.selectPitch(it) }
         } else if (page == WatchSheetPage.HoldSpeed) {
             SheetHeader(page.title) { onPage(parentOf(page)) }
             SpeedPicker(WatchPrefs.holdSpeed, min = 1f) { WatchPrefs.updateHoldSpeed(it) }
@@ -378,6 +390,42 @@ private fun SpeedPicker(speed: Float, min: Float = SPEED_MIN, onSpeed: (Float) -
                         Text("$v", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (on) NanColors.OnSolid else NanColors.Text)
                     }
                     if (v == 1) Text(tr(TextKey.Normal), fontSize = 12.sp, color = NanColors.Text, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PitchPicker(pitch: Float, onPitch: (Float) -> Unit) {
+    fun set(v: Float) {
+        val snapped = (Math.round(v / WatchPrefs.PITCH_STEP) * WatchPrefs.PITCH_STEP).coerceIn(WatchPrefs.PITCH_MIN, WatchPrefs.PITCH_MAX)
+        if (snapped != pitch) onPitch(snapped)
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
+        Text(
+            if (pitch == 1f) tr(TextKey.Normal) else "%.3f".format(Locale.US, pitch).trimEnd('0').trimEnd('.'),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = NanColors.Text,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SpeedRound(Lucide.Minus) { set(pitch - WatchPrefs.PITCH_STEP) }
+            NanSlider(pitch, { set(it) }, Modifier.weight(1f).padding(horizontal = 12.dp), valueRange = WatchPrefs.PITCH_MIN..WatchPrefs.PITCH_MAX)
+            SpeedRound(Lucide.Plus) { set(pitch + WatchPrefs.PITCH_STEP) }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((label, v) in listOf("0.5" to 0.5f, "0.75" to 0.75f, tr(TextKey.Normal) to 1f, "1.25" to 1.25f, "1.5" to 1.5f)) {
+                val on = pitch == v
+                Box(
+                    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(20.dp))
+                        .background(if (on) NanColors.Text else NanColors.adaptive(Color(0xFF3A3A3A), Color(0xFFE8E8E8)))
+                        .clickable { set(v) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, color = if (on) NanColors.OnSolid else NanColors.Text)
                 }
             }
         }
