@@ -877,7 +877,7 @@ internal fun turkish() = arrayOf(
     "Yükle",
     "İndiriliyor {0}%",
     "Bir hata oluştu. Tekrar deneyin.",
-    "Yüklemelere izin verip geri dönün.",,
+    "Yüklemelere izin verip geri dönün.",
     "Ekolayzer",
     "Ekolayzeri kullan",
     "Kulaklık ayarı",

@@ -877,7 +877,7 @@ internal fun swahili() = arrayOf(
     "Sakinisha",
     "Inapakua {0}%",
     "Hitilafu imetokea. Jaribu tena.",
-    "Ruhusu usakinishaji kisha urudi.",,
+    "Ruhusu usakinishaji kisha urudi.",
     "Kisawazishi",
     "Tumia kisawazishi",
     "Urekebishaji wa vipokea sauti",

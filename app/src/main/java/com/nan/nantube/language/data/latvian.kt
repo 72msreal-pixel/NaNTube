@@ -877,7 +877,7 @@ internal fun latvian() = arrayOf(
     "Instalēt",
     "Lejupielāde {0}%",
     "Radās kļūda. Mēģiniet vēlreiz.",
-    "Atļaujiet instalēšanu un atgriezieties.",,
+    "Atļaujiet instalēšanu un atgriezieties.",
     "Ekvalaizers",
     "Lietot ekvalaizeru",
     "Austiņu pielāgošana",

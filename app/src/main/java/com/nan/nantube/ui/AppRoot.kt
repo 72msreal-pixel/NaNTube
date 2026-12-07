@@ -92,6 +92,7 @@ private class AddFlow {
 private const val SHORTS_STALE_MS = 10 * 60 * 1000L
 
 private const val HISTORY_POLL_MS = 1_000L
+private const val ROTATE_HOLD_MS = 1_500L
 
 @Composable
 fun AppRoot() {
@@ -221,29 +222,52 @@ fun AppRoot() {
         val ctx = activity
         if (!watchOpen || ctx == null) return@DisposableEffect onDispose { }
         var sawLandscape = false
-        val listener = object : android.view.OrientationEventListener(ctx) {
-            override fun onOrientationChanged(angle: Int) {
-                if (angle == android.view.OrientationEventListener.ORIENTATION_UNKNOWN || WatchViewer.rotationLocked || PipState.inPip) return
-                val autoRotate = try {
-                    android.provider.Settings.System.getInt(ctx.contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION, 1) == 1
-                } catch (_: Exception) { true }
-                if (!autoRotate) return
-                val landscape = angle in 70..110 || angle in 250..290
-                val portrait = angle <= 20 || angle >= 340
-                if (landscape) {
-                    sawLandscape = true
-                    if (!WatchViewer.fullscreen) WatchViewer.updateFullscreen(true)
-                } else if (portrait) {
-                    // vào toàn màn hình bằng nút khi đang cầm dọc thì chưa thoát cho tới khi người dùng xoay ngang rồi xoay lại
-                    if (WatchViewer.fullscreen && sawLandscape) {
-                        WatchViewer.updateFullscreen(false)
-                        sawLandscape = false
-                    }
+        // Phải giữ nguyên hướng xoay liên tục ROTATE_HOLD_MS mới áp dụng, tránh xoay nhầm.
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var pending = 0 // 0 = không có, 1 = ngang, 2 = dọc
+        val apply = Runnable {
+            val target = pending
+            if (WatchViewer.rotationLocked || PipState.inPip) return@Runnable
+            val autoRotate = try {
+                android.provider.Settings.System.getInt(ctx.contentResolver, android.provider.Settings.System.ACCELEROMETER_ROTATION, 1) == 1
+            } catch (_: Exception) { true }
+            if (!autoRotate) return@Runnable
+            if (target == 1) {
+                sawLandscape = true
+                if (!WatchViewer.fullscreen) WatchViewer.updateFullscreen(true)
+            } else if (target == 2) {
+                // vào toàn màn hình bằng nút khi đang cầm dọc thì chưa thoát cho tới khi người dùng xoay ngang rồi xoay lại
+                if (WatchViewer.fullscreen && sawLandscape) {
+                    WatchViewer.updateFullscreen(false)
+                    sawLandscape = false
                 }
             }
         }
+        val listener = object : android.view.OrientationEventListener(ctx) {
+            override fun onOrientationChanged(angle: Int) {
+                if (angle == android.view.OrientationEventListener.ORIENTATION_UNKNOWN || WatchViewer.rotationLocked || PipState.inPip) {
+                    handler.removeCallbacks(apply)
+                    pending = 0
+                    return
+                }
+                val landscape = angle in 70..110 || angle in 250..290
+                val portrait = angle <= 20 || angle >= 340
+                val want = when {
+                    landscape -> 1
+                    portrait -> 2
+                    else -> 0
+                }
+                if (want == pending) return // vẫn giữ nguyên hướng, để bộ đếm chạy tiếp
+                handler.removeCallbacks(apply)
+                pending = want
+                if (want != 0) handler.postDelayed(apply, ROTATE_HOLD_MS)
+            }
+        }
         if (listener.canDetectOrientation()) listener.enable()
-        onDispose { listener.disable() }
+        onDispose {
+            listener.disable()
+            handler.removeCallbacks(apply)
+        }
     }
 
     LaunchedEffect(ShortsMini.startSerial) {

@@ -877,7 +877,7 @@ internal fun italian() = arrayOf(
     "Installa",
     "Download in corso {0}%",
     "Si è verificato un errore. Riprova.",
-    "Consenti le installazioni e torna indietro.",,
+    "Consenti le installazioni e torna indietro.",
     "Equalizzatore",
     "Usa equalizzatore",
     "Regolazione cuffie",

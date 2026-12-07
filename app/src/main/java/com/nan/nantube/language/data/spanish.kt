@@ -877,7 +877,7 @@ internal fun spanish() = arrayOf(
     "Instalar",
     "Descargando {0}%",
     "Se ha producido un error. Inténtalo de nuevo.",
-    "Permite las instalaciones y vuelve.",,
+    "Permite las instalaciones y vuelve.",
     "Ecualizador",
     "Usar ecualizador",
     "Ajuste de auriculares",

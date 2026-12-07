@@ -877,7 +877,7 @@ internal fun bosnian() = arrayOf(
     "Instaliraj",
     "Preuzimanje {0}%",
     "Došlo je do greške. Pokušajte ponovo.",
-    "Dozvolite instaliranje pa se vratite.",,
+    "Dozvolite instaliranje pa se vratite.",
     "Ekvilajzer",
     "Koristi ekvilajzer",
     "Podešavanje slušalica",
