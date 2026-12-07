@@ -877,7 +877,7 @@ internal fun indonesian() = arrayOf(
     "Instal",
     "Mengunduh {0}%",
     "Terjadi kesalahan. Coba lagi.",
-    "Izinkan penginstalan, lalu kembali.",,
+    "Izinkan penginstalan, lalu kembali.",
     "Ekualiser",
     "Gunakan ekualiser",
     "Penyetelan headphone",

@@ -877,7 +877,7 @@ internal fun estonian() = arrayOf(
     "Installi",
     "Allalaadimine {0}%",
     "Midagi läks valesti. Proovi uuesti.",
-    "Luba installimine ja tule tagasi.",,
+    "Luba installimine ja tule tagasi.",
     "Ekvalaiser",
     "Kasuta ekvalaiserit",
     "Kõrvaklappide häälestus",

@@ -877,7 +877,7 @@ internal fun albanian() = arrayOf(
     "Instalo",
     "Po shkarkohet {0}%",
     "Diçka shkoi keq. Provo përsëri.",
-    "Lejo instalimet dhe kthehu.",,
+    "Lejo instalimet dhe kthehu.",
     "Barazuesi",
     "Përdor barazuesin",
     "Rregullimi i kufjeve",
