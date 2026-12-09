@@ -271,6 +271,10 @@ internal class WatchPlayback(
             com.nan.nantube.data.AudioEq.attach(this, context)
         }
 
+    init {
+        instances.add(this)
+    }
+
     var onTheGo by mutableStateOf(initialOnTheGo)
         private set
     private var backgroundAudioOnly = false
@@ -637,8 +641,19 @@ internal class WatchPlayback(
         scope.cancel()
         PlaybackFocus.detach(player)
         com.nan.nantube.data.AudioEq.detach(player)
+        instances.remove(this)
         player.release()
         if (PipState.watchPb === this) PipState.watchPb = null
+    }
+
+    companion object {
+        private val instances = java.util.Collections.synchronizedSet(HashSet<WatchPlayback>())
+
+        fun anyPlaying(): Boolean = synchronized(instances) { instances.any { it.player.playWhenReady } }
+
+        fun silenceAll() {
+            synchronized(instances) { instances.toList() }.forEach { it.player.playWhenReady = false }
+        }
     }
 }
 

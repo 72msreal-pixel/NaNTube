@@ -30,6 +30,10 @@ object ShortsBackground {
 
     fun mayPlay(): Boolean = appVisible || PipState.inPip || hiddenPlayAllowed
 
+    val hiddenAllowed: Boolean get() = hiddenPlayAllowed
+
+    fun audible(): Boolean = ShortsPool.anyPlaying() || WatchPlayback.anyPlaying()
+
     @Volatile
     var appVisible = true
         private set
@@ -37,6 +41,7 @@ object ShortsBackground {
     fun attach(context: Context) {
         appContext = context.applicationContext
         ShortsPool.endedListener = { id -> onSlotEnded(id) }
+        PlaybackWatchdog.start(context)
     }
 
     internal val watchPb: WatchPlayback? get() = (WatchMini.pb ?: PipState.watchPb)?.takeIf { !it.released }

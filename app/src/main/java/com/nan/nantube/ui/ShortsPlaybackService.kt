@@ -100,6 +100,12 @@ class ShortsPlaybackService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        PlaybackWatchdog.silence()
+        shutdown()
+        super.onTaskRemoved(rootIntent)
+    }
+
     private fun updateState() {
         val s = session ?: return
         val playing = ShortsBackground.isPlaying
