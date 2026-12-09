@@ -1430,15 +1430,17 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
                         handleHeight = 20.dp
                     ) {
                         when (open) {
-                            WatchPanel.Description -> ShortDescriptionContent(
-                                video = video,
-                                info = info,
-                                likesHint = likeText,
-                                bottomInset = true,
-                                onClose = ::closePanel,
-                                compact = true,
-                                extras = descExtras { openPanel(WatchPanel.Transcript) }
-                            )
+                            WatchPanel.Description -> WatchCommentSeek(pb) {
+                                ShortDescriptionContent(
+                                    video = video,
+                                    info = info,
+                                    likesHint = likeText,
+                                    bottomInset = true,
+                                    onClose = ::closePanel,
+                                    compact = true,
+                                    extras = descExtras { openPanel(WatchPanel.Transcript) }
+                                )
+                            }
                             WatchPanel.Transcript -> TranscriptContent(
                                 tracks = pb.tracks,
                                 positionMs = pb.positionMs,
@@ -1481,16 +1483,18 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
 
         if (fullscreen && descAnim.value > 0f) {
             FullscreenSidePanel(fraction = descAnim.value, width = fsPanelWidth, dragState = descDragState, onSettle = ::descSettle) {
-                ShortDescriptionContent(
-                    video = video,
-                    info = info,
-                    likesHint = likeText,
-                    bottomInset = false,
-                    onClose = { fsDesc = false },
-                    compact = true,
-                    topPadding = 16.dp,
-                    extras = descExtras { WatchViewer.updateFullscreen(false); openPanel(WatchPanel.Transcript) }
-                )
+                WatchCommentSeek(pb) {
+                    ShortDescriptionContent(
+                        video = video,
+                        info = info,
+                        likesHint = likeText,
+                        bottomInset = false,
+                        onClose = { fsDesc = false },
+                        compact = true,
+                        topPadding = 16.dp,
+                        extras = descExtras { WatchViewer.updateFullscreen(false); openPanel(WatchPanel.Transcript) }
+                    )
+                }
             }
         }
 

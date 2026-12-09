@@ -75,7 +75,13 @@ object AccountStore {
 
     private fun isSignedIn(email: String) = accounts.any { it.email?.let { e -> norm(e) } == norm(email) }
 
+    private fun activeChanged(before: String?) {
+        val ctx = appContext ?: return
+        if (selected?.id != before) com.nan.nantube.NewUploadsWorker.onAccountSwitched(ctx)
+    }
+
     fun upsert(account: Account, select: Boolean = true) {
+        val before = selected?.id
         val i = accounts.indexOfFirst { it.id == account.id }
         if (i >= 0) accounts[i] = account else accounts.add(account)
         if (select) {
@@ -85,10 +91,12 @@ object AccountStore {
         }
         account.email?.let { e -> pending.removeAll { norm(it) == norm(e) } }
         persist()
+        activeChanged(before)
     }
 
     fun remove(id: String) {
         val acc = accounts.firstOrNull { it.id == id } ?: return
+        val before = selected?.id
         accounts.remove(acc)
         if (selectedId == id) selectedId = accounts.firstOrNull()?.id
         if (accounts.none { it.kind == LoginKind.WEB }) {
@@ -99,6 +107,7 @@ object AccountStore {
             }
         }
         persist()
+        activeChanged(before)
     }
 
     fun move(fromId: String, toId: String) {
@@ -166,16 +175,20 @@ object AccountStore {
     }
 
     fun useGuest() {
+        val before = selected?.id
         guest = true
         PrivacyPrefs.updateIncognito(false)
         persist()
+        activeChanged(before)
     }
 
     fun select(id: String) {
+        val before = selected?.id
         selectedId = id
         guest = false
         PrivacyPrefs.updateIncognito(false)
         persist()
+        activeChanged(before)
     }
 
     private fun accountsJson() = JSONArray().also { arr -> accounts.forEach { arr.put(toJson(it)) } }

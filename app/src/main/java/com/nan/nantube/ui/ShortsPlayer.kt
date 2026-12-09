@@ -857,13 +857,15 @@ private fun ShortsPager(
                 liftPx = imeOverlapPx
             ) {
                 key(curVideo.id) { when (openPanel) {
-                    ShortPanel.Description -> ShortDescriptionContent(
-                        video = curVideo,
-                        info = infos[curVideo.id],
-                        likesHint = likeLabel(curVideo),
-                        bottomInset = true,
-                        onClose = { closeSheet() }
-                    )
+                    ShortPanel.Description -> ProvideCommentSeek({ curSlot?.player?.duration ?: 0L }, { curSlot?.player?.seekTo(it) }) {
+                        ShortDescriptionContent(
+                            video = curVideo,
+                            info = infos[curVideo.id],
+                            likesHint = likeLabel(curVideo),
+                            bottomInset = true,
+                            onClose = { closeSheet() }
+                        )
+                    }
                     ShortPanel.Menu -> ShortsMenuContent(
                         tracks = curMeta?.captionTracks.orEmpty(),
                         qualities = ShortsPlayback.qualities(curVideo.id),
@@ -1193,12 +1195,23 @@ private fun ShortPage(
     }
 }
 
-private fun hashtagged(text: String, tagColor: Color) = buildAnnotatedString {
+private val DESC_TIMESTAMP = Regex("(?<![\\d:.])\\d{1,2}(?::\\d{2}){1,2}(?![\\d:])")
+
+private fun hashtagged(text: String, tagColor: Color, seek: CommentSeek? = null) = buildAnnotatedString {
     var last = 0
-    Regex("(https?://[\\x21-\\x7E]+|www\\.[\\x21-\\x7E]+|" + LinkPatterns.bare("[\\x21-\\x7E]") + ")|(#[^\\s#]+)").findAll(text).forEach { m ->
+    Regex("(https?://[\\x21-\\x7E]+|www\\.[\\x21-\\x7E]+|" + LinkPatterns.bare("[\\x21-\\x7E]") + ")|(#[^\\s#]+)|(" + DESC_TIMESTAMP.pattern + ")").findAll(text).forEach { m ->
         append(text.substring(last, m.range.first))
         val link = m.groups[1]?.value
-        if (link != null) {
+        val stamp = m.groups[3]?.value
+        if (stamp != null) {
+            // Mốc thời gian: chip xanh như bình luận, bấm để nhảy tới đoạn đó (chỉ khi có player để tua)
+            if (seek == null) append(stamp) else {
+                val ms = com.nan.nantube.data.DownloadText.parseTime(stamp)
+                withLink(
+                    LinkAnnotation.Clickable("ts", TextLinkStyles(SpanStyle(color = tagColor, background = tagColor.copy(alpha = 0.2f)))) { seek.seek(ms) }
+                ) { append(stamp) }
+            }
+        } else if (link != null) {
             val url = link.trimEnd('.', ',', ')', '!', '?', ';', ':', '"', '\'')
             val href = LinkPatterns.href(url)
             withLink(LinkAnnotation.Url(href, TextLinkStyles(SpanStyle(color = tagColor)))) { append(url) }
@@ -1312,6 +1325,8 @@ internal fun ColumnScope.ShortDescriptionContent(
     val viewFact = fact("xem", "view")
     val dateFact = facts.firstOrNull { it != likeFact && it != viewFact }
     val description = desc?.description?.takeIf { it.isNotBlank() } ?: meta?.description?.takeIf { it.isNotBlank() } ?: title
+    val seek = LocalCommentSeek.current
+    val blue = NanColors.Blue
     val likes = likesHint ?: info?.likes ?: likeFact?.first
     val views = viewFact?.first ?: if (!descDone) null else (meta?.viewCount?.let { ShortsPlayback.countLabel(it) }
         ?: desc?.viewsText?.replace(Regex("\\s*(lượt xem|views?)", RegexOption.IGNORE_CASE), "")?.trim())
@@ -1354,10 +1369,10 @@ internal fun ColumnScope.ShortDescriptionContent(
             }
             Spacer(Modifier.height(16.dp))
             if (compact) {
-                CollapsibleDescription(hashtagged(description, NanColors.Blue))
+                CollapsibleDescription(remember(description, seek, blue) { hashtagged(description, blue, seek) })
             } else {
                 Text(
-                    hashtagged(description, NanColors.Blue),
+                    remember(description, seek, blue) { hashtagged(description, blue, seek) },
                     fontSize = 16.sp, lineHeight = 23.sp,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(NanColors.Surface).padding(14.dp)
                 )

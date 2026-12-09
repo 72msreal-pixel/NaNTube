@@ -55,6 +55,14 @@ import com.nan.nantube.ui.ShortsMini
 import com.nan.nantube.ui.SplashIntro
 import com.nan.nantube.ui.StorageAccessPrompt
 import com.nan.nantube.ui.openVideo
+import com.nan.nantube.ui.channel.ChannelViewer
+import com.nan.nantube.ui.OpenList
+import com.nan.nantube.ui.PlaylistViewer
+import com.nan.nantube.ui.ShortsViewer
+import com.nan.nantube.ui.WatchViewer
+import com.nan.nantube.data.InnerTube
+import com.nan.nantube.data.findKey
+import org.json.JSONObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -131,7 +139,73 @@ class MainActivity : ComponentActivity() {
         openVideoFrom(intent)
     }
 
+    /** Link youtube.com / youtu.be mở từ trình duyệt hoặc app khác. Trả về true nếu đã xử lý. */
+    private fun openLinkFrom(intent: Intent): Boolean {
+        val uri = intent.data ?: return false
+        if (intent.action != Intent.ACTION_VIEW) return false
+        intent.data = null // tránh mở lại khi activity được dựng lại từ recents
+        val host = uri.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.") ?: return false
+        val segs = uri.pathSegments
+        val first = segs.firstOrNull()
+        val idRegex = Regex("[A-Za-z0-9_-]{11}")
+        val videoId = when {
+            host == "youtu.be" -> first
+            host != "youtube.com" -> null
+            first == "watch" -> uri.getQueryParameter("v")
+            first == "shorts" || first == "live" || first == "embed" || first == "v" -> segs.getOrNull(1)
+            else -> null
+        }?.takeIf { idRegex.matches(it) }
+        if (videoId != null) {
+            openVideo(
+                this,
+                VideoItem(id = videoId, title = "", channel = null, duration = null, views = null, isShort = first == "shorts", live = first == "live")
+            )
+            return true
+        }
+        if (host != "youtube.com") return false
+        when {
+            first == "channel" -> {
+                segs.getOrNull(1)?.takeIf { it.startsWith("UC") }?.let { openChannel(it) } ?: return false
+                return true
+            }
+            first == "playlist" -> {
+                val list = uri.getQueryParameter("list")?.takeIf { it.isNotBlank() } ?: return false
+                closeViewers()
+                PlaylistViewer.open = OpenList.of(list, tr(TextKey.Playlist2), null)
+                return true
+            }
+            first != null && first.startsWith("@") -> {
+                pipScope.launch {
+                    val id = try {
+                        findKey(InnerTube.call("navigation/resolve_url", JSONObject().put("url", "https://www.youtube.com/$first"), AccountStore.selected), "browseEndpoint")
+                            ?.optString("browseId")?.takeIf { it.startsWith("UC") }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (id != null) openChannel(id)
+                }
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun closeViewers() {
+        PlaylistViewer.open = null
+        ShortsViewer.close()
+        WatchViewer.close()
+        ChannelViewer.close()
+    }
+
+    private fun openChannel(id: String) {
+        closeViewers()
+        ChannelViewer.open(id)
+    }
+
     private fun openVideoFrom(intent: Intent) {
+        if (openLinkFrom(intent)) return
         val id = intent.getStringExtra(EXTRA_VIDEO_ID) ?: return
         intent.removeExtra(EXTRA_VIDEO_ID)
         val video = VideoItem(

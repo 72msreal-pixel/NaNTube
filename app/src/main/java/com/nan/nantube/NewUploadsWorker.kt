@@ -33,6 +33,9 @@ import com.nan.nantube.data.NotificationItem
 import com.nan.nantube.data.NotificationRepository
 import com.nan.nantube.data.NotifyPrefs
 import com.nan.nantube.data.toVideo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 class NewUploadsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -53,7 +56,8 @@ class NewUploadsWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
     private suspend fun poll(ctx: Context) {
         val prefs = AccountStore.libraryPrefs() ?: return
-        for (account in AccountStore.accounts.toList()) {
+        // Chỉ quét tài khoản đang dùng (khách = không quét): acc khác đã bị tắt/đổi đi thì không được báo nữa.
+        for (account in listOfNotNull(AccountStore.selected)) {
             val config = NotifyPrefs.read(account)
             val lastKey = "push_last:${account.id}"
             val now = System.currentTimeMillis()
@@ -140,7 +144,7 @@ class NewUploadsWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 .setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as Bitmap?).setSummaryText(text))
         }
         try {
-            NotificationManagerCompat.from(ctx).notify(notifId, builder.build())
+            NotificationManagerCompat.from(ctx).notify(NOTIF_TAG, notifId, builder.build())
         } catch (_: SecurityException) {
         }
     }
@@ -161,13 +165,41 @@ class NewUploadsWorker(context: Context, params: WorkerParameters) : CoroutineWo
         private const val MINUTE_MS = 60_000L
         private const val SLACK_MS = 60_000L
         private const val MAX_SEEN = 400
+        const val NOTIF_TAG = "new_upload"
+
+        /** Gọi khi đổi tài khoản / chuyển khách / xoá acc: bỏ thông báo của acc cũ và lập lại lịch cho acc mới. */
+        fun onAccountSwitched(context: Context) {
+            val app = context.applicationContext
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    clearPosted(app)
+                    AccountStore.selected?.let { acc ->
+                        AccountStore.libraryPrefs()?.edit()
+                            ?.remove("push_seen:${acc.id}")
+                            ?.remove("push_pending:${acc.id}")
+                            ?.remove("push_last:${acc.id}")
+                            ?.apply()
+                    }
+                    schedule(app, ExistingWorkPolicy.REPLACE)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        private fun clearPosted(context: Context) {
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return
+            val manager = NotificationManagerCompat.from(context)
+            nm.activeNotifications.filter { it.tag == NOTIF_TAG }.forEach { manager.cancel(NOTIF_TAG, it.id) }
+        }
 
         fun schedule(context: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP) {
             AccountStore.init(context)
             NanStorage.init(context)
             val work = WorkManager.getInstance(context.applicationContext)
             work.cancelUniqueWork(LEGACY_WORK)
-            val interval = AccountStore.accounts.map { NotifyPrefs.read(it) }.filter { it.enabled }.minOfOrNull { it.intervalMin }
+            val interval = AccountStore.selected?.let { NotifyPrefs.read(it) }?.takeIf { it.enabled }?.intervalMin
             if (interval == null) {
                 work.cancelUniqueWork(WORK_NAME)
                 return

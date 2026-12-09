@@ -106,8 +106,14 @@ class LiveReminderWorker(context: Context, params: WorkerParameters) : Coroutine
             LiveReminders.remove(ctx, id)
             return Result.success()
         }
-        val owner = AccountStore.accounts.firstOrNull { it.id == reminder.optString("account") }
-        if (!NotifyPrefs.read(owner).enabled) {
+        val ownerId = reminder.optString("account")
+        val owner = AccountStore.accounts.firstOrNull { it.id == ownerId }
+        if (ownerId.isNotBlank() && owner == null) {
+            LiveReminders.remove(ctx, id)
+            return Result.success()
+        }
+        // Nhắc live của acc khác (không phải acc đang dùng) thì chưa báo, chờ khi đổi lại.
+        if ((owner != null && owner.id != AccountStore.selected?.id) || !NotifyPrefs.read(owner).enabled) {
             enqueue(ctx, id, 15 * MINUTE)
             return Result.success()
         }
