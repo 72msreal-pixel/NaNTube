@@ -45,6 +45,9 @@ data class VideoItem(
     val watchUrl: String
         get() = if (isShort) "https://www.youtube.com/shorts/$id" else "https://www.youtube.com/watch?v=$id"
 
+    val isPlayable: Boolean
+        get() = playlist == null && id.length == 11
+
     val isMusic: Boolean
         get() = music || channel?.endsWith("- Topic") == true ||
             channel?.contains("vevo", ignoreCase = true) == true

@@ -7,6 +7,7 @@ import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -247,6 +248,8 @@ private enum class WatchPanel { Description, Comments, Transcript }
 private val NoRipple: androidx.compose.foundation.Indication? = null
 
 private const val MAX_RECOVERY = 4
+private const val LIVE_RECOVERY = 2
+private const val LIVE_STALL_MS = 20_000L
 private const val RETRY_FOREVER_DELAY_MS = 3000L
 private const val HIGHEST_SIDE = 100_000
 private val AUDIO_REP = Regex("aud(\\d+)_")
@@ -333,6 +336,8 @@ internal class WatchPlayback(
     private var tries = 0
 
     private var startedMs = 0L
+    private var liveOver = false
+    private var bufferingSince = 0L
 
     private var lastResortUsed = false
     private var defaultQuality = VideoQualityMode.AUTO
@@ -355,7 +360,9 @@ internal class WatchPlayback(
 
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
-                ended = state == Player.STATE_ENDED
+                bufferingSince = if (buffering) SystemClock.elapsedRealtime() else 0L
+                ended = liveOver || state == Player.STATE_ENDED
+                if (state == Player.STATE_ENDED && live) finishLive()
                 if (ended) rememberPosition()
                 ShortsBackground.onSessionChanged()
                 if (state == Player.STATE_READY) {
@@ -465,8 +472,22 @@ internal class WatchPlayback(
         }
     }
 
+    private fun finishLive() {
+        if (released || liveOver) return
+        liveOver = true
+        live = false
+        ended = true
+        buffering = false
+        failed = false
+        waiting = false
+        job?.cancel()
+        retryJob?.cancel()
+        player.playWhenReady = false
+    }
+
     private fun recover(mediaRefused: Boolean = false) {
         if (released) return
+        if (live && tries >= LIVE_RECOVERY) return finishLive()
         val failedSource = source
         if (mediaRefused && failedSource != null) {
             PlaybackIdentity.noteRefused(video.id, failedSource, startedMs, player.bufferedPosition.coerceAtLeast(0L))
@@ -512,7 +533,11 @@ internal class WatchPlayback(
     }
 
     fun toggle() {
-        if (ended) {
+        if (liveOver) {
+            liveOver = false
+            ended = false
+            retry()
+        } else if (ended) {
             player.seekTo(0)
             player.playWhenReady = true
         } else {
@@ -598,6 +623,10 @@ internal class WatchPlayback(
 
     fun poll() {
         if (released) return
+        if (live && bufferingSince > 0L && SystemClock.elapsedRealtime() - bufferingSince > LIVE_STALL_MS) {
+            bufferingSince = SystemClock.elapsedRealtime()
+            recover()
+        }
         positionMs = player.currentPosition.coerceAtLeast(0L)
         bufferedMs = player.bufferedPosition.coerceAtLeast(0L)
         playingSide = player.videoFormat?.let { minOf(it.width, it.height).coerceAtLeast(0) } ?: 0
@@ -893,7 +922,7 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
     val chipFeed = remember { stash?.chipFeed ?: makeChipFeed(video) }
     fun makeStash() = WatchStash(video.id, info?.takeIf { infoFor == account?.id }, desc, comments, liked, disliked, relatedChipsState, related, chipFeed, account?.id)
 
-    val next = related.items.firstOrNull { it.id != video.id }
+    val next = related.items.firstOrNull { it.isPlayable && it.id != video.id }
 
     val latestNext by rememberUpdatedState(next)
     DisposableEffect(pb) {
@@ -1248,7 +1277,7 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
         )
     }
     val likeText = LikeCounts.show(video.id, liked) ?: info?.likes ?: desc?.likesText
-    val title = video.title.ifBlank { info?.title ?: ShortsPlayback.meta(video.id)?.title.orEmpty() }
+    val title = (info?.title ?: ShortsPlayback.meta(video.id)?.title)?.takeIf { it.isNotBlank() } ?: video.title
 
     Box(
         Modifier
@@ -1388,9 +1417,9 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
                                     append("  ")
                                 }
                                 likeText?.let { append(tr(TextKey.Text0Likes, it)) }
-                                val views = video.views ?: ShortsPlayback.meta(video.id)?.views ?: desc?.viewsText
+                                val views = ShortsPlayback.meta(video.id)?.views ?: desc?.viewsText ?: video.views
                                 views?.let { append("$it  ") }
-                                (video.published ?: desc?.publishText).takeIf { publishedIn(views) == null }?.let { raw ->
+                                (desc?.publishText ?: video.published).takeIf { publishedIn(views) == null }?.let { raw ->
                                     val shown = publishedIn(raw) ?: relativePublished(desc?.isoDate, ShortsPlayback.meta(video.id)?.publishDate, raw) ?: raw
                                     append("$shown  ")
                                 }
