@@ -50,6 +50,7 @@ import com.nan.nantube.ui.AppRoot
 import com.nan.nantube.ui.NaNTubeTheme
 import com.nan.nantube.ui.BackgroundPlay
 import com.nan.nantube.ui.PipState
+import com.nan.nantube.ui.PlaybackWatchdog
 import com.nan.nantube.ui.ShortsBackground
 import com.nan.nantube.ui.ShortsMini
 import com.nan.nantube.ui.SplashIntro
@@ -94,6 +95,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppInit.ensure(this)
+        PlaybackWatchdog.activityCreated()
         // Bị kill khi đang nghe nhạc (vd. chơi game) thì dựng lại thanh nhạc ở trạng thái tạm dừng.
         com.nan.nantube.ui.MusicPlayer.restore(this, autoplay = false)
         ShortsBackground.attach(this)
@@ -331,6 +333,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         PipState.inPip = false
+        PlaybackWatchdog.activityDestroyed()
         pipScope.cancel()
         if (PipState.supported) runCatching { unregisterReceiver(pipReceiver) }
         if (isFinishing) ShortsBackground.stopAll()

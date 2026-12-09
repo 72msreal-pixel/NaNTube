@@ -30,6 +30,10 @@ object ShortsBackground {
 
     fun mayPlay(): Boolean = appVisible || PipState.inPip || hiddenPlayAllowed
 
+    val hiddenAllowed: Boolean get() = hiddenPlayAllowed
+
+    fun audible(): Boolean = ShortsPool.anyPlaying() || WatchPlayback.anyPlaying()
+
     @Volatile
     var appVisible = true
         private set
@@ -37,6 +41,7 @@ object ShortsBackground {
     fun attach(context: Context) {
         appContext = context.applicationContext
         ShortsPool.endedListener = { id -> onSlotEnded(id) }
+        PlaybackWatchdog.start(context)
     }
 
     internal val watchPb: WatchPlayback? get() = (WatchMini.pb ?: PipState.watchPb)?.takeIf { !it.released }
@@ -51,7 +56,7 @@ object ShortsBackground {
     private val onTheGoSession: Boolean get() = isWatchSession && watchPb?.onTheGo == true
 
     // Phát nền ngay từ lúc phát: rời app / tắt màn hình đều tiếp tục phát (chỉ tắt khi người dùng tắt "phát nền" trong cài đặt)
-    private fun backgroundAllowed(): Boolean = onTheGoSession || PipPrefs.background
+    private fun backgroundAllowed(): Boolean = onTheGoSession || (PipPrefs.background && (!PipPrefs.watchOnly || popupShown))
 
     val currentVideo: VideoItem?
         get() = when {
@@ -223,7 +228,7 @@ object ShortsBackground {
 
     fun onPopupClosed() {
         miniShown = false
-        if (hiddenPlayAllowed && !PipPrefs.background && !onTheGoSession && !PipState.inPip) stopAll()
+        if (hiddenPlayAllowed && !backgroundAllowed()) stopAll()
         val context = appContext ?: return
         if (appVisible && !ShortsMini.open && !WatchMini.open && !PipState.inPip) ShortsPlaybackService.stop(context)
     }

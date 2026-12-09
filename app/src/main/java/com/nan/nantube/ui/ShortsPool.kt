@@ -306,6 +306,8 @@ object ShortsPool {
 
     fun pauseAll() = setActive(null, false)
 
+    fun anyPlaying(): Boolean = slots.values.any { !it.released && it.player.playWhenReady }
+
     var endedListener: ((String) -> Unit)? = null
 
     fun retry(slot: ShortSlot) {
