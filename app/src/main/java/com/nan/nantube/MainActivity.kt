@@ -55,6 +55,15 @@ import com.nan.nantube.ui.ShortsMini
 import com.nan.nantube.ui.SplashIntro
 import com.nan.nantube.ui.StorageAccessPrompt
 import com.nan.nantube.ui.openVideo
+import com.nan.nantube.ui.channel.ChannelViewer
+import com.nan.nantube.ui.DeepLinkSearch
+import com.nan.nantube.ui.OpenList
+import com.nan.nantube.ui.PlaylistViewer
+import com.nan.nantube.ui.ShortsViewer
+import com.nan.nantube.ui.WatchViewer
+import com.nan.nantube.data.InnerTube
+import com.nan.nantube.data.findKey
+import org.json.JSONObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -131,7 +140,90 @@ class MainActivity : ComponentActivity() {
         openVideoFrom(intent)
     }
 
+    /** Link youtube.com / youtu.be / music.youtube.com mở từ trình duyệt hoặc app khác. Trả về true nếu đã xử lý. */
+    private fun openLinkFrom(intent: Intent): Boolean {
+        val uri = intent.data ?: return false
+        if (intent.action != Intent.ACTION_VIEW) return false
+        intent.data = null // tránh mở lại khi activity được dựng lại từ recents
+        val host = uri.host?.lowercase()?.removePrefix("www.")?.removePrefix("m.") ?: return false
+        val music = host == "music.youtube.com"
+        if (host != "youtu.be" && host != "youtube.com" && host != "youtube-nocookie.com" && !music) return false
+        val segs = uri.pathSegments
+        val first = segs.firstOrNull()
+        val idRegex = Regex("[A-Za-z0-9_-]{11}")
+        val videoId = when {
+            host == "youtu.be" -> first
+            first == "watch" -> uri.getQueryParameter("v")
+            first == "shorts" || first == "live" || first == "embed" || first == "v" -> segs.getOrNull(1)
+            else -> null
+        }?.takeIf { idRegex.matches(it) }
+        if (videoId != null) {
+            openVideo(
+                this,
+                VideoItem(id = videoId, title = "", channel = null, duration = null, views = null, isShort = first == "shorts", live = first == "live"),
+                asMusic = music
+            )
+            return true
+        }
+        when {
+            first == "channel" -> {
+                val id = segs.getOrNull(1)?.takeIf { it.startsWith("UC") } ?: return false
+                openChannel(id)
+            }
+            first == "playlist" || first == "watch" -> {
+                val list = uri.getQueryParameter("list")?.takeIf { it.isNotBlank() } ?: return false
+                closeViewers()
+                PlaylistViewer.open = OpenList.of(list, tr(TextKey.Playlist2), null)
+            }
+            first == "results" -> {
+                val q = (uri.getQueryParameter("search_query") ?: uri.getQueryParameter("q"))?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+                DeepLinkSearch.pending = q
+            }
+            first == "hashtag" -> {
+                val tag = segs.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return false
+                DeepLinkSearch.pending = "#$tag"
+            }
+            first != null && first.startsWith("@") -> resolveAndOpen("/$first")
+            (first == "c" || first == "user") && segs.size >= 2 -> resolveAndOpen("/$first/${segs[1]}")
+            first == "clip" && segs.size >= 2 -> resolveAndOpen("/clip/${segs[1]}")
+            else -> return false
+        }
+        return true
+    }
+
+    /** Đổi đường dẫn youtube (@handle, /c/, /user/, /clip/) ra video hoặc kênh rồi mở. */
+    private fun resolveAndOpen(path: String) {
+        pipScope.launch {
+            val json = try {
+                InnerTube.call("navigation/resolve_url", JSONObject().put("url", "https://www.youtube.com$path"), AccountStore.selected)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@launch
+            }
+            val video = findKey(json, "watchEndpoint")?.optString("videoId")?.takeIf { it.length == 11 }
+            val channel = findKey(json, "browseEndpoint")?.optString("browseId")?.takeIf { it.startsWith("UC") }
+            when {
+                video != null -> openVideo(this@MainActivity, VideoItem(id = video, title = "", channel = null, duration = null, views = null, isShort = false))
+                channel != null -> openChannel(channel)
+            }
+        }
+    }
+
+    private fun closeViewers() {
+        PlaylistViewer.open = null
+        ShortsViewer.close()
+        WatchViewer.close()
+        ChannelViewer.close()
+    }
+
+    private fun openChannel(id: String) {
+        closeViewers()
+        ChannelViewer.open(id)
+    }
+
     private fun openVideoFrom(intent: Intent) {
+        if (openLinkFrom(intent)) return
         val id = intent.getStringExtra(EXTRA_VIDEO_ID) ?: return
         intent.removeExtra(EXTRA_VIDEO_ID)
         val video = VideoItem(

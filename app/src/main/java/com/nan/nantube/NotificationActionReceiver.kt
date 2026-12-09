@@ -35,14 +35,14 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 when (action) {
                     ACTION_MUTE -> {
                         ChannelNotify.set(account, channelId, channelName, false)
-                        NotificationManagerCompat.from(app).cancel(notifId)
+                        NotificationManagerCompat.from(app).cancel(NewUploadsWorker.NOTIF_TAG, notifId)
                         toast(app, tr(TextKey.Text0ChannelNotificationsTurnedOff, channelName ?: tr(TextKey.This)))
                     }
                     ACTION_LATER -> {
                         if (videoId == null) return@launch
                         try {
                             PlaylistRepository.addToWatchLater(account, videoId)
-                            NotificationManagerCompat.from(app).cancel(notifId)
+                            NotificationManagerCompat.from(app).cancel(NewUploadsWorker.NOTIF_TAG, notifId)
                             toast(app, tr(TextKey.SavedToWatchLater))
                         } catch (e: kotlinx.coroutines.CancellationException) {
                             throw e

@@ -296,6 +296,21 @@ fun AppRoot() {
         PlaylistViewer.open = null
         showSettings = true
     }
+    LaunchedEffect(DeepLinkSearch.pending) {
+        val query = DeepLinkSearch.pending ?: return@LaunchedEffect
+        DeepLinkSearch.pending = null
+        ShortsViewer.close()
+        ChannelViewer.close()
+        WatchViewer.close()
+        showHistory = false
+        showSettings = false
+        openList = null
+        PlaylistViewer.open = null
+        playlistSearchReturn = null
+        searchUi.startNew()
+        searchUi.search(query)
+        tab = Tab.Search
+    }
     LaunchedEffect(ShortsMini.expandSerial) {
         if (ShortsMini.expandSerial == 0) return@LaunchedEffect
         val list = ShortsMini.expandList
@@ -499,4 +514,9 @@ private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
         if (PrivacyPrefs.incognito) IncognitoBar()
         Spacer(Modifier.navigationBarsPadding())
     }
+}
+
+/** Từ khóa tìm kiếm đến từ link ngoài (youtube.com/results, /hashtag/...), AppRoot nhận và mở màn tìm kiếm. */
+object DeepLinkSearch {
+    var pending by androidx.compose.runtime.mutableStateOf<String?>(null)
 }
