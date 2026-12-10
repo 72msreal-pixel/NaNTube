@@ -59,7 +59,7 @@ fun PrivacySettingsScreen(onBack: () -> Unit) {
             }
         },
         ClearItem(tr(TextKey.DeleteUnfinishedViewingPosition), tr(TextKey.TheVideoWillPlayBackFromThe)) {
-            WatchPositions.clear(context)
+            WatchPositions.clear(context, account)
         },
         ClearItem(tr(TextKey.DeleteTheListOfViewedShorts), tr(TextKey.ViewedShortsMayReappearInTheFeed)) {
             ShortsSeen.clear()

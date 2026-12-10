@@ -99,6 +99,11 @@ object AccountStore {
         val before = selected?.id
         accounts.remove(acc)
         if (selectedId == id) selectedId = accounts.firstOrNull()?.id
+        appContext?.let { ctx ->
+            // Dọn dữ liệu xem của acc vừa xoá để không lọt sang acc khác dùng lại cùng id.
+            runCatching { WatchPositions.clear(ctx, id) }
+            runCatching { ShortsSeen.clear(id) }
+        }
         if (accounts.none { it.kind == LoginKind.WEB }) {
             try {
                 CookieManager.getInstance().removeAllCookies(null)

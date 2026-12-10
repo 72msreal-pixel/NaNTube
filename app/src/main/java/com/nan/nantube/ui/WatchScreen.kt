@@ -449,7 +449,7 @@ internal class WatchPlayback(
                 if (released) return@launch
                 if (live) player.setMediaSource(media)
                 else {
-                    startedMs = resumeMs ?: WatchPositions.resumeMs(context, video, plan.durationMs)
+                    startedMs = resumeMs ?: WatchPositions.resumeMs(context, account, video, plan.durationMs)
                     player.setMediaSource(media, startedMs)
                 }
                 player.prepare()
@@ -660,7 +660,7 @@ internal class WatchPlayback(
         if (released || !started || live || player.playbackState == Player.STATE_IDLE) return
         val duration = player.duration
         if (duration <= 0L) return
-        WatchPositions.save(context, video.id, player.currentPosition, duration)
+        WatchPositions.save(context, account, video.id, player.currentPosition, duration)
     }
 
     fun release() {
@@ -841,7 +841,7 @@ private fun WatchContent(video: VideoItem, account: Account?, onSave: (VideoItem
         else info?.upcoming ?: video.upcoming?.let { UpcomingEvent(null, it) } ?: if (pb.waiting) UpcomingEvent(null, null) else null
     val chatLive = pb.live || upcoming != null
     LaunchedEffect(upcoming != null, pb.live) { if (upcoming != null && !pb.live) pb.holdForLive() }
-    var reminderOn by remember(video.id) { mutableStateOf(LiveReminders.isOn(context, video.id)) }
+    var reminderOn by remember(video.id, account?.id) { mutableStateOf(LiveReminders.isOn(context, video.id)) }
     val remindNow = reminderOn
     var liked by remember { mutableStateOf(if (stashMine) stash?.liked ?: false else false) }
     var disliked by remember { mutableStateOf(if (stashMine) stash?.disliked ?: false else false) }

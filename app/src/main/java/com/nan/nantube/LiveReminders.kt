@@ -52,7 +52,10 @@ object LiveReminders {
         prefs(context).edit().putString(KEY, all.toString()).apply()
     }
 
-    fun isOn(context: Context, videoId: String): Boolean = load(context).has(videoId)
+    fun isOn(context: Context, videoId: String): Boolean {
+        val owner = load(context).optJSONObject(videoId)?.optString("account").orEmpty()
+        return load(context).has(videoId) && (owner.isBlank() || owner == AccountStore.selected?.id)
+    }
 
     fun all(context: Context, accountId: String?): List<LiveReminder> {
         val all = load(context)
