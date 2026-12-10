@@ -48,10 +48,7 @@ object ShortsBackground {
 
     val isWatchSession: Boolean get() = !ShortsMini.open && !PipState.playingShort && watchPb != null
 
-    @Volatile
-    private var miniShown = false
-
-    private val popupShown: Boolean get() = miniShown || PipState.inPip
+    private val popupShown: Boolean get() = PipState.inPip
 
     private val onTheGoSession: Boolean get() = isWatchSession && watchPb?.onTheGo == true
 
@@ -217,7 +214,6 @@ object ShortsBackground {
     }
 
     fun onPopupOpened() {
-        miniShown = true
         ensureService()
     }
 
@@ -227,7 +223,6 @@ object ShortsBackground {
     }
 
     fun onPopupClosed() {
-        miniShown = false
         if (hiddenPlayAllowed && !backgroundAllowed()) stopAll()
         val context = appContext ?: return
         if (appVisible && !ShortsMini.open && !WatchMini.open && !PipState.inPip) ShortsPlaybackService.stop(context)

@@ -1,7 +1,5 @@
 package com.nan.nantube.data
 
-import java.util.Locale
-import android.icu.text.CompactDecimalFormat
 import com.nan.nantube.language.TextKey
 import com.nan.nantube.language.tr
 import android.util.Base64
@@ -216,16 +214,6 @@ private object ChannelParser {
             id, title, null, null, compactViews(ytText(v.opt("viewCountText"))), false,
             published = ytText(v.opt("publishedTimeText"))
         )
-    }
-
-    private val FULL_COUNT = Regex("\\d{1,3}(?:[.,\\s\\u00a0\\u202f]\\d{3})+|\\d{4,}")
-
-    private fun compactViews(text: String?): String? {
-        if (text == null) return null
-        val match = FULL_COUNT.find(text) ?: return text
-        val count = match.value.filter(Char::isDigit).toLongOrNull() ?: return text
-        val format = CompactDecimalFormat.getInstance(Locale.forLanguageTag(LanguagePrefs.hl), CompactDecimalFormat.CompactStyle.SHORT)
-        return text.replaceRange(match.range, format.format(count))
     }
 
     private fun addOwnerRows(shelf: JSONObject) {

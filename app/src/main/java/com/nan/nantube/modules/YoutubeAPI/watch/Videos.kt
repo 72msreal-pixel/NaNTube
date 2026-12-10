@@ -45,12 +45,28 @@ data class VideoItem(
     val watchUrl: String
         get() = if (isShort) "https://www.youtube.com/shorts/$id" else "https://www.youtube.com/watch?v=$id"
 
+    val isPlayable: Boolean
+        get() = playlist == null && id.length == 11
+
     val isMusic: Boolean
         get() = music || channel?.endsWith("- Topic") == true ||
             channel?.contains("vevo", ignoreCase = true) == true
 
     val hqThumbnail: String
         get() = "https://i.ytimg.com/vi/$id/hq720.jpg"
+}
+
+private val FULL_COUNT = Regex("\\d{1,3}(?:[.,\\s\\u00a0\\u202f]\\d{3})+|\\d{4,}")
+
+fun compactViews(text: String?): String? {
+    if (text == null) return null
+    val match = FULL_COUNT.find(text) ?: return text
+    val count = match.value.filter(Char::isDigit).toLongOrNull() ?: return text
+    val format = android.icu.text.CompactDecimalFormat.getInstance(
+        java.util.Locale.forLanguageTag(LanguagePrefs.hl),
+        android.icu.text.CompactDecimalFormat.CompactStyle.SHORT
+    )
+    return text.replaceRange(match.range, format.format(count))
 }
 
 private val PUBLISHED_RE = Regex(

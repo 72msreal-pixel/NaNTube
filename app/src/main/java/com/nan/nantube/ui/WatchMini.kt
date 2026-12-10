@@ -126,7 +126,7 @@ internal object WatchMini {
 
     fun nextVideo(): VideoItem? {
         val id = pb?.video?.id
-        return stash?.related?.items?.firstOrNull { it.id != id }
+        return stash?.related?.items?.firstOrNull { it.isPlayable && it.id != id }
     }
 
     private fun go(context: Context, account: Account?, v: VideoItem, pushCurrent: Boolean) {
