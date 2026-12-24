@@ -81,6 +81,9 @@ object WatchHistory {
 
     private suspend fun send(account: Account, videoId: String, positionRaw: Float, lengthHint: Float?) {
         val key = "${account.id}|$videoId"
+        // Vừa xem video khác rồi quay lại: phải mở phiên xem mới (cpn mới),
+        // dùng lại phiên cũ thì YouTube không đưa video này lên đầu lịch sử
+        if (last?.let { it.key != key } == true) trackingCache.remove(key)
         val tracking = tracking(account, videoId, key)
         val length = (tracking.length ?: lengthHint)?.takeIf { it > 0f } ?: 30f
         val position = positionRaw.coerceAtLeast(MIN_POSITION_SEC).coerceAtMost(length)

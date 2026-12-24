@@ -180,8 +180,18 @@ fun ChatBody(
 }
 
 @Composable
-fun rememberTick(c: com.nan.nantube.data.CommentItem, byCreator: Boolean, ownerId: String?): Tick =
-    rememberTick(c.id, c.tick, c.authorChannelId ?: ownerId.takeIf { byCreator })
+fun rememberTick(c: com.nan.nantube.data.CommentItem, byCreator: Boolean, ownerId: String?): Tick {
+    val known = c.authorChannelId ?: ownerId.takeIf { byCreator } ?: rawChannelId(c.id)
+        ?: com.nan.nantube.data.ChannelVerified.cachedId(c.author)
+    var channelId by remember(c.id, known) { mutableStateOf(known) }
+    LaunchedEffect(c.id, known) {
+        if (known == null && c.tick != Tick.ARTIST) {
+            kotlinx.coroutines.delay(700)
+            channelId = com.nan.nantube.data.ChannelVerified.idOf(c.author)
+        }
+    }
+    return rememberTick(c.id, c.tick, channelId)
+}
 
 @Composable
 fun rememberTick(key: String, flagged: Tick, channelId: String?): Tick {

@@ -266,12 +266,11 @@ internal class WatchPlayback(
         .build().apply {
             playWhenReady = true
             setWakeMode(C.WAKE_MODE_NETWORK)
-            // false: không xin/nhường audio focus, để game hay app khác giành focus cũng không làm ngắt nhạc phát nền
+            // Như meetube: ExoPlayer tự xin / nhường audio focus
             setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-                false
+                true
             )
-            PlaybackFocus.attach(context, this)
             com.nan.nantube.data.AudioEq.attach(this, context)
         }
 
@@ -669,7 +668,6 @@ internal class WatchPlayback(
         released = true
         job?.cancel()
         scope.cancel()
-        PlaybackFocus.detach(player)
         com.nan.nantube.data.AudioEq.detach(player)
         instances.remove(this)
         player.release()

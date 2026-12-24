@@ -278,13 +278,23 @@ object ShortsPool {
         }
     }
 
+    /** Video vừa nhường cho app khác: chỉ phát lại khi người dùng bấm phát. */
+    private var yieldedId: String? = null
+
+    /** Người dùng bấm phát. */
+    fun resume(id: String) {
+        yieldedId = null
+        setActive(id, true)
+    }
+
     fun setActive(id: String?, playing: Boolean) {
+        if (id != null && id != yieldedId) yieldedId = null
         for ((videoId, slot) in slots) {
-            val want = videoId == id && playing && ShortsBackground.mayPlay()
+            val want = videoId == id && videoId != yieldedId && playing && ShortsBackground.mayPlay()
             slot.wantPlay = want
             if (want && slot.ended) slot.player.seekTo(0L)
             if (slot.player.playWhenReady != want) slot.player.playWhenReady = want
-            slot.externalPaused = false
+            slot.externalPaused = videoId == yieldedId
         }
     }
 
@@ -376,7 +386,6 @@ object ShortsPool {
         slot.released = true
         slot.job?.cancel()
         slot.retryJob?.cancel()
-        PlaybackFocus.detach(slot.player)
         com.nan.nantube.data.AudioEq.detach(slot.player)
         slot.player.release()
     }
@@ -391,12 +400,11 @@ object ShortsPool {
                 playbackParameters = PlaybackParameters(ShortsPool.speed)
                 playWhenReady = false
                 setWakeMode(C.WAKE_MODE_NETWORK)
-                // false: không xin/nhường audio focus, để game hay app khác giành focus cũng không làm ngắt nhạc phát nền
+                // Như meetube: ExoPlayer tự xin / nhường audio focus
                 setAudioAttributes(
                     AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-                    false
+                    true
                 )
-                PlaybackFocus.attach(context, this)
                 com.nan.nantube.data.AudioEq.attach(this, context)
             }
         val slot = ShortSlot(video, player)
@@ -418,6 +426,16 @@ object ShortsPool {
                 if (playWhenReady && !ShortsBackground.mayPlay()) {
                     slot.wantPlay = false
                     player.playWhenReady = false
+                    return
+                }
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
+                    // App khác phát: nhường hẳn, không để setActive / nạp lại tự phát đè
+                    if (slot.wantPlay) {
+                        yieldedId = slot.video.id
+                        slot.wantPlay = false
+                        slot.externalPaused = true
+                        ShortsBackground.onSessionChanged()
+                    }
                     return
                 }
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) return

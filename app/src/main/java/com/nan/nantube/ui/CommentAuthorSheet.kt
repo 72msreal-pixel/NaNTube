@@ -194,7 +194,7 @@ private fun SectionTitle(text: String, top: Dp) =
 
 private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
-private fun rawChannelId(commentId: String): String? =
+internal fun rawChannelId(commentId: String): String? =
     CommentsRepository.rawOf[commentId]?.let { Regex("\"channelId\"\\s*:\\s*\"(UC[\\w-]+)\"").find(it)?.groupValues?.get(1) }
 
 private fun joinedDate(text: String): java.util.Calendar? = runCatching {

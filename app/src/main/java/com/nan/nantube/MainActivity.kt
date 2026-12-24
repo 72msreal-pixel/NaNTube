@@ -276,7 +276,9 @@ class MainActivity : ComponentActivity() {
             if (inPip) {
                 pipLeftPending = false
             } else if (stopped) {
-                ShortsBackground.stopAll()
+                // Một số máy đóng PiP khi tắt màn hình: chuyển sang phát nền thay vì dừng
+                val power = getSystemService(POWER_SERVICE) as android.os.PowerManager
+                if (power.isInteractive) ShortsBackground.stopAll() else ShortsBackground.onAppHidden()
             } else {
                 pipLeftPending = true
                 ShortsBackground.onAppShown()
