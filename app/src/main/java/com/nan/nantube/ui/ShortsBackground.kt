@@ -2,6 +2,7 @@ package com.nan.nantube.ui
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -52,8 +53,16 @@ object ShortsBackground {
 
     private val onTheGoSession: Boolean get() = isWatchSession && watchPb?.onTheGo == true
 
+    private val screenOff: Boolean
+        get() {
+            val context = appContext ?: return false
+            val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            return power?.isInteractive == false || keyguard?.isKeyguardLocked == true
+        }
+
     // Phát nền ngay từ lúc phát: rời app / tắt màn hình đều tiếp tục phát (chỉ tắt khi người dùng tắt "phát nền" trong cài đặt)
-    private fun backgroundAllowed(): Boolean = onTheGoSession || (PipPrefs.background && (!PipPrefs.watchOnly || popupShown))
+    private fun backgroundAllowed(): Boolean = onTheGoSession || (PipPrefs.background && (!PipPrefs.watchOnly || popupShown || screenOff))
 
     val currentVideo: VideoItem?
         get() = when {

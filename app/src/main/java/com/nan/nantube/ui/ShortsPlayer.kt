@@ -450,7 +450,7 @@ private fun ShortsPager(
             next = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost((latest.size - 1).coerceAtLeast(0))) } },
             toggle = {
                 val id = latest.getOrNull(pagerState.currentPage)?.id
-                if (id != null && ShortsPool.slot(id)?.externalPaused == true) ShortsPool.setActive(id, true) else userPaused = !userPaused
+                if (id != null && ShortsPool.slot(id)?.externalPaused == true) ShortsPool.resume(id) else userPaused = !userPaused
             }
         ) else null
         if (controls != null) {
@@ -805,7 +805,7 @@ private fun ShortsPager(
                     subscribed = channel != null && ChannelSubscriptions.isSubscribed(account, channel),
                     flashTick = flashTick,
                     onTap = {
-                        if (ShortsPool.slot(video.id)?.externalPaused == true) ShortsPool.setActive(video.id, true)
+                        if (ShortsPool.slot(video.id)?.externalPaused == true) ShortsPool.resume(video.id)
                         else userPaused = !userPaused
                         flashTick++
                     },

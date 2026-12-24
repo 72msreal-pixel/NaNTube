@@ -204,7 +204,7 @@ object ShortsMini {
     fun toggle() {
         val resume = shownPaused
         paused = !resume
-        if (resume) current?.let { ShortsPool.setActive(it.id, true) }
+        if (resume) current?.let { ShortsPool.resume(it.id) }
         ShortsBackground.onSessionChanged()
     }
 
